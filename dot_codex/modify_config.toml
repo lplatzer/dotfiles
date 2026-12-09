@@ -1,3 +1,4 @@
+{{- /* chezmoi:modify-template */ -}}
 {{- /*
   Codex CLI and the ChatGPT app's Codex on work machines (WS-34). A modify_
   template: these keys are merged into the file Codex maintains (trusted

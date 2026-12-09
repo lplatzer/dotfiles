@@ -5,6 +5,7 @@ docs/
 # Repo docs — not deployed to home directory
 README.md
 AGENTS.md
+TILING-CHEATSHEET.md
 # Repo-scoped agent rules: deploying them to ~/CLAUDE.md would load them into
 # every Claude Code session under $HOME, not just sessions in this repo.
 CLAUDE.md
@@ -17,6 +18,12 @@ scripts
 {{ if .is_personal }}
 .claude
 .codex
+{{ end }}
+
+# claude-work profile (ccp work): only on personal machines; on work machines ~/.claude
+# already holds the work setup.
+{{ if not .is_personal }}
+.config/claude-profiles
 {{ end }}
 
 # macOS-only configs — skip on Linux

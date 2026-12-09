@@ -1,3 +1,4 @@
+{{- /* chezmoi:modify-template */ -}}
 {{- /*
   Windows Terminal settings. A modify_ template: chezmoi passes in the file Terminal
   maintains and these keys are merged into it, so the profiles Terminal generates
