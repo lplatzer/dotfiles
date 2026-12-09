@@ -29,22 +29,32 @@ mise_install() {
   export PATH="${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims:$PATH"
 }
 
+# Run a vendor's install script: download it to a temp file first, so a failed
+# download warns instead of piping an empty script into the shell and "succeeding".
+# $1 = name, $2 = URL, $3 = interpreter (bash or sh); env vars go before the call.
+run_installer() {
+  local name="$1" url="$2" sh="${3:-sh}" tmp rc=1
+  tmp=$(mktemp) || return 1
+  curl -fsSL "$url" -o "$tmp" && "$sh" "$tmp" && rc=0
+  rm -f "$tmp"
+  [[ $rc -eq 0 ]] || echo "$name install failed — rerun: curl -fsSL $url | $sh" >&2
+  return $rc
+}
+
 # Claude Code, Codex CLI and pnpm from their vendors' own installers, never npm -g.
 # Claude Code and Codex land in ~/.local/bin and update themselves; pnpm goes to
 # $PNPM_HOME (the same value .zshrc sets). Codex's installer only edits a shell
 # profile when ~/.local/bin isn't on PATH, and PNPM_NO_MODIFY_PATH keeps pnpm's out
-# of it, so the chezmoi-managed ~/.zshrc stays untouched. Called from both branches.
+# of it, so the chezmoi-managed ~/.zshrc stays untouched. CODEX_NON_INTERACTIVE stops
+# the Codex installer asking "Start Codex now?" mid-apply. Called from both branches.
 vendor_clis() {
   export PATH="$HOME/.local/bin:$PATH"
   export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
   export PATH="$PNPM_HOME/bin:$PATH"
 
-  command -v claude >/dev/null 2>&1 || curl -fsSL https://claude.ai/install.sh | bash \
-    || echo "Claude Code install failed — rerun: curl -fsSL https://claude.ai/install.sh | bash" >&2
-  command -v codex >/dev/null 2>&1 || curl -fsSL https://chatgpt.com/codex/install.sh | sh \
-    || echo "Codex CLI install failed — rerun: curl -fsSL https://chatgpt.com/codex/install.sh | sh" >&2
-  command -v pnpm >/dev/null 2>&1 || curl -fsSL https://get.pnpm.io/install.sh | PNPM_NO_MODIFY_PATH=1 sh - \
-    || echo "pnpm install failed — rerun: curl -fsSL https://get.pnpm.io/install.sh | PNPM_NO_MODIFY_PATH=1 sh -" >&2
+  command -v claude >/dev/null 2>&1 || run_installer "Claude Code" https://claude.ai/install.sh bash
+  command -v codex >/dev/null 2>&1 || CODEX_NON_INTERACTIVE=1 run_installer "Codex CLI" https://chatgpt.com/codex/install.sh sh
+  command -v pnpm >/dev/null 2>&1 || PNPM_NO_MODIFY_PATH=1 run_installer pnpm https://get.pnpm.io/install.sh sh
 }
 
 # ── macOS ────────────────────────────────────────────────────────────────────
@@ -56,8 +66,7 @@ if [[ "$OS" == "Darwin" ]]; then
 
   # mise — its own installer (~/.local/bin/mise; `mise self-update`). It only prints
   # activation hints; ~/.zshrc already activates it. Then the pinned CLIs and runtimes.
-  command -v mise >/dev/null 2>&1 || curl -fsSL https://mise.run | sh \
-    || echo "mise install failed — rerun: curl -fsSL https://mise.run | sh" >&2
+  command -v mise >/dev/null 2>&1 || run_installer mise https://mise.run sh
   mise_install
 
   vendor_clis

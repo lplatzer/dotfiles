@@ -1,0 +1,3 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* claude-work profile on personal machines: the same settings as ~/.claude on work machines (WS-34). */ -}}
+{{ includeTemplate "claude/work-settings.json" . }}

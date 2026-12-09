@@ -255,13 +255,6 @@ if [[ "$IS_PERSONAL" == "true" ]]; then
   have_app "Ejectify.app" || fetch_zip_app \
     "$(appcast_url "https://ejectify.app/updates/appcast.xml" '[^"]*\.zip')" "Ejectify.app"
 
-  # Podman Desktop — GitHub releases, universal dmg
-  if ! have_app "Podman Desktop.app"; then
-    PODMAN_URL=$(curl -fsSL "https://api.github.com/repos/podman-desktop/podman-desktop/releases/latest" \
-      | grep -oE '"browser_download_url": *"[^"]*-universal\.dmg"' | cut -d'"' -f4 | head -1)
-    fetch_dmg_app "$PODMAN_URL" "Podman Desktop.app"
-  fi
-
   # Mac App Store (the vendors' channel for these)
   mas_app 1091675654 "Shapr3D.app"
   mas_app 310633997  "WhatsApp.app"

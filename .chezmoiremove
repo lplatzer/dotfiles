@@ -1,0 +1,3 @@
+# Targets the repo used to deploy and no longer does: chezmoi deletes them on apply.
+# Dropped 2026-12-09: EnDeu-Y (the QWERTY layout with umlauts is the default everywhere).
+Library/Keyboard Layouts/EnDeu-Y-ISO.keylayout
