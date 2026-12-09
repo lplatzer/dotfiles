@@ -19,4 +19,4 @@ Casks repackage vendor downloads with a lag, sometimes wrap a .pkg in unattended
 - **Each vendor URL is ours to maintain.** The install-methods research lists the stable "latest" links and update feeds. Some apps have none (CleanShot X: we read Homebrew's public cask JSON only to find the vendor URL).
 - **GUI apps aren't pinned.** They install the latest version once, then update themselves.
 - **CLIs and runtimes are pinned,** in the mise config and `flake.lock`, and Renovate opens a weekly grouped PR to bump them.
-- **Apps that need a sign-in or approval to download** (Affinity, Rex) become steps in the fresh-machine wizard rather than script entries.
+- **Apps that need a sign-in or approval to download** (Affinity; Rex on Linux and Windows while it is in beta there) become steps in the fresh-machine wizard rather than script entries.

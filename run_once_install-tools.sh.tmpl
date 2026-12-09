@@ -57,6 +57,20 @@ vendor_clis() {
   command -v pnpm >/dev/null 2>&1 || PNPM_NO_MODIFY_PATH=1 run_installer pnpm https://get.pnpm.io/install.sh sh
 }
 
+# Rex server on Linux (public): Rex's own install script adds its package repository
+# (pacman, apt, dnf, …) and installs the `rex` package from the stable channel; it uses
+# sudo itself. Then the personal server starts at boot, where systemd runs (not in a
+# WSL distro without systemd). The beta desktop client is run_install-rex.sh's job.
+rex_server() {
+  if ! command -v rex >/dev/null 2>&1 || [[ "$(command -v rex)" == "$HOME/.local/bin/rex" ]]; then
+    run_installer "Rex server" https://pkgs.superlogical.com/rex/install.sh sh || return 1
+  fi
+  if [[ -d /run/systemd/system ]]; then
+    once rex-server-install -- rex server install \
+      || echo "Rex server not set up as a service — rerun: rex server install" >&2
+  fi
+}
+
 # ── macOS ────────────────────────────────────────────────────────────────────
 # Homebrew + brew bundle live in run_onchange_before_install-brew.sh.tmpl (tracks Brewfile
 # changes independently so edits here don't trigger a full brew bundle re-run).
@@ -139,6 +153,7 @@ elif command -v pacman >/dev/null 2>&1; then
   command -v mise >/dev/null 2>&1 && mise_install
 
   vendor_clis
+  rex_server
 
   if [[ "$IS_PERSONAL" == "true" ]]; then
     # 1password-cli: chaotic-aur on CachyOS, otherwise manual
