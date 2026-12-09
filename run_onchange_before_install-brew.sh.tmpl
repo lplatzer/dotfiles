@@ -6,6 +6,12 @@
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
 if ! command -v brew >/dev/null 2>&1; then
+  # The Homebrew installer runs non-interactively and aborts when sudo would have to ask
+  # for a password. install.sh caches sudo up front; otherwise ask here, on the terminal.
+  if ! sudo -n true 2>/dev/null; then
+    echo "Homebrew's installer needs sudo:" >&2
+    sudo -v </dev/tty || echo "no sudo — the Homebrew install will fail; rerun chezmoi apply in a terminal" >&2
+  fi
   NONINTERACTIVE=1 /bin/bash -c \
     "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   if [[ "$(uname -m)" == "arm64" ]]; then
