@@ -1,11 +1,25 @@
 {{- $computerTypeChoice := list "personal" "work" -}}
 {{- $hostType := promptChoiceOnce . "machine_type" "What type of machine is this" $computerTypeChoice -}}
+{{- $personal := eq $hostType "personal" -}}
+{{- /* macOS launcher: Alfred needs a Powerpack licence, which work Macs may not have. */ -}}
+{{- $launcher := "spotlight" -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   $launcher = promptChoiceOnce . "launcher" "Launcher on Cmd+Space" (list "alfred" "spotlight") (ternary "alfred" "spotlight" $personal) -}}
+{{- end -}}
+{{- /* Docker Desktop needs a paid subscription at larger companies: personal Macs always
+       get it, work Macs only with a licence (otherwise colima + the docker CLI). */ -}}
+{{- $dockerDesktop := $personal -}}
+{{- if and (not $personal) (eq .chezmoi.os "darwin") -}}
+{{-   $dockerDesktop = promptBoolOnce . "docker_desktop" "Docker Desktop licence for this work Mac" false -}}
+{{- end -}}
 [data]
     name         = {{ promptStringOnce . "name" "Full name" | quote }}
     email        = {{ promptStringOnce . "email" "Personal email (default git identity)" | quote }}
     work_email   = {{ promptStringOnce . "work_email" "Work email (Azure DevOps / git)" | quote }}
     machine_type = {{ $hostType | quote }}
     is_personal  = {{ eq $hostType "personal" }}
+    launcher     = {{ $launcher | quote }}
+    docker_desktop = {{ $dockerDesktop }}
 {{- if eq .chezmoi.os "windows" }}
 
 # run_*.ps1 scripts: Windows PowerShell 5.1 is always there (pwsh may not be), and a

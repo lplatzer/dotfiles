@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- GUI apps (Unsloth, LM Studio, …) don't read ~/.zshrc: set the model paths for the
+     whole login session. The same values as in dot_zshrc.tmpl. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>local.models-env</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>mkdir -p "$HOME/Models/.hf-cache" &amp;&amp; /bin/launchctl setenv HF_HOME "$HOME/Models/.hf-cache" &amp;&amp; /bin/launchctl setenv LLAMA_ARG_MODELS_DIR "$HOME/Models"</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

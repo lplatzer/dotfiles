@@ -170,8 +170,11 @@ elif command -v pacman >/dev/null 2>&1; then
       paru -S --noconfirm --needed telegram-desktop signal-desktop whatsapp-for-linux obsidian
     fi
 
-    # Ollama
-    command -v ollama >/dev/null 2>&1 || curl -fsSL https://ollama.ai/install.sh | sh || echo "ollama install failed — install manually" >&2
+    # Tailscale (personal machines only); the tailnet login happens in the app/CLI
+    if ! command -v tailscale >/dev/null 2>&1; then
+      sudo pacman -S --noconfirm --needed tailscale && sudo systemctl enable --now tailscaled \
+        || echo "Tailscale install failed — sudo pacman -S tailscale" >&2
+    fi
   fi
 
 else

@@ -3,6 +3,7 @@
 # No set -e: defaults write returns non-zero on some keys on certain macOS versions.
 
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
+LAUNCHER={{ .launcher | default "spotlight" | quote }}
 
 # Touch ID for sudo (Sonoma+ method)
 if [[ ! -f /etc/pam.d/sudo_local ]] && [[ -f /etc/pam.d/sudo_local.template ]]; then
@@ -18,6 +19,16 @@ defaults write com.apple.dock autohide-time-modifier -float 0
 # Mission Control groups windows by app (AeroSpace recommends it: its windows
 # otherwise show up tiny there).
 defaults write com.apple.dock expose-group-apps -bool true
+# Size as on the personal Mac; no recent apps.
+defaults write com.apple.dock tilesize -int 59
+defaults write com.apple.dock show-recents -bool false
+# No pinned apps (Alfred/Spotlight and AeroSpace launch everything). Only once per Mac,
+# so apps pinned by hand later stay.
+ONCE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi-once"
+mkdir -p "$ONCE_DIR"
+if [[ ! -e "$ONCE_DIR/dock-empty" ]]; then
+  defaults write com.apple.dock persistent-apps -array && touch "$ONCE_DIR/dock-empty"
+fi
 
 # Spaces: one Space across all displays ("Displays have separate Spaces" off), as
 # AeroSpace recommends. Takes effect after logging out and in again.
@@ -26,6 +37,39 @@ defaults write com.apple.spaces spans-displays -bool true
 # Windows: Ctrl+Cmd + drag anywhere in a window moves it (like Hyprland's mod+drag).
 # AeroSpace re-tiles a tiled window where it is dropped.
 defaults write NSGlobalDomain NSWindowShouldDragOnGesture -bool true
+
+# Menu bar: never hides, not even in full screen.
+defaults write NSGlobalDomain _HIHideMenuBar -bool false
+defaults write NSGlobalDomain AppleMenuBarVisibleInFullscreen -bool true
+
+# Appearance: Auto (light by day, dark at night); every file extension shown.
+defaults delete NSGlobalDomain AppleInterfaceStyle 2>/dev/null
+defaults write NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically -bool true
+defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+
+# Trackpad: tap to click (built-in and Bluetooth, and the login screen); no two-finger
+# swipe for back/forward; tiled windows without margins.
+defaults write com.apple.AppleMultitouchTrackpad Clicking -bool true
+defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
+defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+defaults write NSGlobalDomain AppleEnableSwipeNavigateWithScrolls -bool false
+defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false
+
+# Keyboard shortcuts. Cmd+Shift+Space belongs to 1Password on every Mac: turn off the
+# system shortcut on it (symbolic hotkey 263) and Siri's keyboard shortcut entirely.
+# Spotlight's Cmd+Space (64) goes only when Alfred is the launcher.
+hotkey_off() {
+  defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$1" \
+    "<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>$2</integer><integer>$3</integer><integer>$4</integer></array><key>type</key><string>standard</string></dict></dict>"
+}
+hotkey_off 263 32 49 1179648
+[[ "$LAUNCHER" == "alfred" ]] && hotkey_off 64 32 49 1048576
+defaults write com.apple.Siri KeyboardShortcutSAE -dict-add enabled -bool false
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null
+
+# Print dialog expanded by default
+defaults write NSGlobalDomain PMPrintingExpandedStateForPrint -bool true
+defaults write NSGlobalDomain PMPrintingExpandedStateForPrint2 -bool true
 
 # Finder
 defaults write com.apple.finder AppleShowAllFiles true
