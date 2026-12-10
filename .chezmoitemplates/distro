@@ -1,0 +1,12 @@
+{{- /* Platform family, one word: darwin, windows, arch (Arch, CachyOS, …), debian
+       (Debian, Ubuntu, …, WSL included), nixos, or linux for anything else.
+       Use: {{ $distro := includeTemplate "distro" . }} */ -}}
+{{- $r := get .chezmoi "osRelease" | default dict -}}
+{{- $id := get $r "id" | default "" -}}
+{{- $like := get $r "idLike" | default "" -}}
+{{- if ne .chezmoi.os "linux" -}}{{ .chezmoi.os }}
+{{- else if eq $id "nixos" -}}nixos
+{{- else if or (has $id (list "arch" "cachyos" "endeavouros" "manjaro")) (contains "arch" $like) -}}arch
+{{- else if or (has $id (list "debian" "ubuntu")) (contains "debian" $like) (contains "ubuntu" $like) -}}debian
+{{- else -}}linux
+{{- end -}}
