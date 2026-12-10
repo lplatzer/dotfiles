@@ -2,6 +2,7 @@
 # No set -e: optional installs failing should warn, not abort the session.
 
 OS="$(uname -s)"
+DISTRO={{ includeTemplate "distro" . | quote }}
 IS_PERSONAL={{ if .is_personal }}true{{ else }}false{{ end }}
 
 # ── Idempotency helpers ──────────────────────────────────────────────────────
@@ -84,6 +85,12 @@ if [[ "$OS" == "Darwin" ]]; then
   mise_install
 
   vendor_clis
+
+# ── NixOS ────────────────────────────────────────────────────────────────────
+# Packages come from the system's Nix configuration (the dev VM, WS-36); chezmoi only
+# brings the dotfiles here.
+elif [[ "$DISTRO" == "nixos" ]]; then
+  echo "NixOS: no packages installed here; tools come from the Nix configuration." >&2
 
 # ── Arch Linux / CachyOS ─────────────────────────────────────────────────────
 elif command -v pacman >/dev/null 2>&1; then
@@ -176,6 +183,36 @@ elif command -v pacman >/dev/null 2>&1; then
         || echo "Tailscale install failed — sudo pacman -S tailscale" >&2
     fi
   fi
+
+# ── Debian / Ubuntu (WSL included) ───────────────────────────────────────────
+# A shell and CLI setup without a desktop: the build and media prerequisites from
+# apt, then the same pinned mise stack as the Macs, the vendor CLIs and Rex's server.
+elif command -v apt-get >/dev/null 2>&1; then
+  export PATH="$HOME/.local/bin:$PATH"
+  mkdir -p "$HOME/.local/bin"
+
+  APT_PKGS=(zsh git curl wget unzip ca-certificates build-essential
+    imagemagick ghostscript poppler-utils ffmpeg luarocks)
+  # Refresh the index only when something is missing, so a re-run stays offline.
+  if ! dpkg -s "${APT_PKGS[@]}" >/dev/null 2>&1; then
+    sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${APT_PKGS[@]}" \
+      || echo "apt install failed — rerun: sudo apt-get install ${APT_PKGS[*]}" >&2
+  fi
+
+  ZSH_PATH="$(command -v zsh)"
+  if [[ -n "$ZSH_PATH" && "$(getent passwd "$USER" | cut -d: -f7)" != "$ZSH_PATH" ]]; then
+    sudo chsh -s "$ZSH_PATH" "$USER" || echo "Login shell unchanged — run: chsh -s $ZSH_PATH" >&2
+  fi
+
+  [[ -d "$HOME/.antidote" ]] || git clone --depth=1 https://github.com/mattmc3/antidote.git "$HOME/.antidote"
+
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+
+  command -v mise >/dev/null 2>&1 || run_installer mise https://mise.run sh
+  command -v mise >/dev/null 2>&1 && mise_install
+
+  vendor_clis
+  rex_server
 
 else
   echo "Unsupported OS/package manager. Install tools manually." >&2

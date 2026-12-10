@@ -2,6 +2,10 @@
 # `mise install` when this file changes (its hash is in run_once_install-tools.sh.tmpl).
 # Not here, because they update themselves: mise, Claude Code, Codex CLI, pnpm.
 
+{{- $distro := includeTemplate "distro" . }}
+{{- /* Arch gets its CLI stack from pacman, NixOS from its own config */}}
+{{- $stack := or (eq $distro "darwin") (eq $distro "debian") }}
+
 [tools]
 # Runtimes. On the Macs they live on the host until the NixOS dev VM takes over.
 node = "24.22.3"
@@ -10,7 +14,7 @@ python = "3.14.10"
 {{- else }}
 python = "3.13.18"
 {{- end }}
-{{- if eq .chezmoi.os "darwin" }}
+{{- if $stack }}
 uv = "0.13.8"
 {{- if .is_personal }}
 rust = "1.100.0"
@@ -20,7 +24,7 @@ zig = "0.17.1"
 dotnet = "10.0.404"
 {{- end }}
 
-# Shell and CLI stack (Linux gets these from its package manager)
+# Shell and CLI stack (Arch gets these from pacman)
 chezmoi = "2.74.1"
 eza = "0.23.5"
 zoxide = "0.10.0"
@@ -34,13 +38,15 @@ delta = "0.20.1"
 yazi = "26.9.1"
 "7zip" = "26.06"
 jq = "1.8.2"
+{{- if eq $distro "darwin" }}
 mas = "7.0.0"
+{{- end }}
 git-lfs = "3.8.1"
 git-filter-repo = "2.47.0"
 opentofu = "1.13.11"
 nushell = "0.117.0"
 "pipx:ansible" = "15.1.0"
-{{- if not .docker_desktop }}
+{{- if and (eq $distro "darwin") (not .docker_desktop) }}
 
 # Containers without Docker Desktop (work Macs without a licence): colima runs the
 # engine in a small VM, on demand (`colima start`), for the plain docker CLI.
@@ -49,7 +55,7 @@ lima = "2.3.1"
 docker-cli = "29.10.1"
 docker-compose = "5.8.1"
 {{- end }}
-{{- if .is_personal }}
+{{- if and .is_personal (eq $distro "darwin") }}
 
 # Local models (~/Models): llama.cpp's macOS arm64 build, and the hf CLI for
 # `hf download <creator>/<model> --local-dir ~/Models/<creator>/<model>`.
@@ -60,7 +66,9 @@ docker-compose = "5.8.1"
 # Neovim and its helpers (the Brewfile has the preview libraries mise can't provide)
 neovim = "0.12.6"
 tree-sitter = "0.27.2"
-resvg = "0.50.0"
+{{- if or (eq $distro "darwin") (eq .chezmoi.arch "amd64") }}
+resvg = "0.50.0"   # no linux/arm64 build
+{{- end }}
 "github:tectonic-typesetting/tectonic" = "0.17.0"
 ty = "0.0.104"
 {{- if .is_personal }}

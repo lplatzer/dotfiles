@@ -42,8 +42,9 @@ Brewfile
 Library
 {{ end }}
 
-# Linux-only configs — skip on macOS/Windows
-{{ if ne .chezmoi.os "linux" }}
+# Arch desktop (Hyprland) configs and the Rex beta client — only on Arch-family Linux;
+# Debian/Ubuntu (WSL included) and NixOS get the shell and CLI setup only
+{{ if ne (includeTemplate "distro" .) "arch" }}
 install-rex.sh
 .config/hypr
 .config/uwsm
