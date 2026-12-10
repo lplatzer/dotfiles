@@ -17,7 +17,7 @@ This file is merged with the global `~/.claude/CLAUDE.md` when Claude Code runs 
 
 ## Template variables
 
-`.machine_type`, `.is_personal`, `.name`, `.email`, `.work_email`, `.chezmoi.os`, `.chezmoi.arch` — all from `.chezmoi.toml.tmpl`. Run `chezmoi data` to inspect current values.
+`.machine_type`, `.is_personal`, `.name`, `.email`, `.work_email`, `.launcher`, `.docker_desktop`, `.password_manager`, `.git_hosts`, `.chezmoi.os`, `.chezmoi.arch`, and `includeTemplate "distro" .` for the platform family. Read keys newer than a machine's config with `get . "key" | default …` — all from `.chezmoi.toml.tmpl`. Run `chezmoi data` to inspect current values.
 
 ## macOS-only files
 

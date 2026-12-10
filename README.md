@@ -1,74 +1,72 @@
 # dotfiles
 
-Personal dotfiles managed by [chezmoi](https://chezmoi.io). Covers macOS (primary), Arch/CachyOS Linux, and Windows (in progress).
+Dotfiles and machine setup managed by [chezmoi](https://chezmoi.io), for macOS (primary), Windows and Linux. The decisions behind the setup are in [`docs/adr/`](docs/adr/).
 
 ---
 
-## What's included
+## What you get
 
 | Category | Tools |
 |---|---|
-| **Shell** | zsh + [antidote](https://getantidote.github.io) + plugins |
-| **Prompt** | [starship](https://starship.rs) (Catppuccin Mocha) |
-| **Editor** | [Neovim](https://neovim.io) via [LazyVim](https://lazyvim.org) |
-| **File listing** | [eza](https://eza.community) |
-| **Directory jumping** | [zoxide](https://github.com/ajeetdsouza/zoxide) |
-| **Fuzzy finder, shell history** | [fzf](https://github.com/junegunn/fzf) (Ctrl+R) |
-| **Version manager** | [mise](https://mise.jdx.dev) (Node 24) |
-| **JS package manager** | [pnpm](https://pnpm.io) (its own installer) |
-| **Git UI** | [lazygit](https://github.com/jesseduffield/lazygit) |
-| **AI CLIs** | [Claude Code](https://claude.ai/code), [Codex](https://github.com/openai/codex) |
-| **macOS only** | AeroSpace, LinearMouse, Alfred, and more |
-| **Dev runtimes** | Go, Rust (rustup), .NET, Node (via mise) |
+| **Shell** | zsh + [antidote](https://getantidote.github.io), [starship](https://starship.rs) (Catppuccin Mocha), eza, zoxide, fzf (Ctrl+R for history), fd, ripgrep, jq, yazi, 7-Zip |
+| **Editor** | [Neovim](https://neovim.io) with LazyVim, cloned from [`lplatzer/nvim`](https://github.com/lplatzer/nvim) into `~/.config/nvim` |
+| **Git** | git, gh, lazygit with delta, git-lfs, git-filter-repo; per-host identities and SSH keys for GitHub and Azure DevOps |
+| **Runtimes** | [mise](https://mise.jdx.dev), pinned in `~/.config/mise/config.toml`: Node 24, Python + uv; Rust, Go and Zig on personal machines, .NET on work machines |
+| **Infra** | OpenTofu, Ansible, nushell, htop, GNU make; containers through Docker Desktop or colima (see below) |
+| **JS** | [pnpm](https://pnpm.io), from its own installer |
+| **AI CLIs** | [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), from their vendors' installers |
+| **Terminal** | [Rex](https://www.superlogical.com/rex): the app on macOS (stable channel on work Macs, preview on personal ones); the Rex server on Linux and Windows. The Windows (alpha) and Linux (beta) desktop clients ask for a download link, because there is no public one yet |
+| **Windows/tiling** | AeroSpace (macOS), GlazeWM (Windows), Hyprland (Linux), all on the same Hyper-key bindings ([cheatsheet](TILING-CHEATSHEET.md)) |
+| **Font** | 0xProto Nerd Font |
+
+GUI apps come from each vendor's own installer, not Homebrew casks ([ADR 0003](docs/adr/0003-vendor-installers-over-homebrew-casks.md)). Work and personal machines get different sets ([ADR 0004](docs/adr/0004-work-and-personal-machine-boundary.md)); see [Personal vs. work machines](#personal-vs-work-machines).
 
 ---
 
 ## Quick start
 
-### macOS
+### macOS and Linux
 
-> Requires macOS 13 Ventura or later. Apple Silicon and Intel both supported.
-
-```bash
-# 1. Install chezmoi and apply dotfiles in one shot
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply https://github.com/lplatzer/dotfiles-chezmoi.git
-```
-
-chezmoi will prompt for:
-
-| Prompt | What it is |
-|---|---|
-| `Full name` | Used in `~/.gitconfig` |
-| `Personal email` | Default git identity |
-| `GitHub email` | Injected into `~/.gitconfig-github` |
-| `Azure DevOps full name` | Injected into `~/.gitconfig-azure` |
-| `Azure DevOps email` | Injected into `~/.gitconfig-azure` |
-| `Is this a personal machine?` | Installs messaging apps, Figma, Affinity, 1Password, etc. |
-
-After chezmoi applies the files, the `run_once_install-tools.sh` script runs automatically:
-
-1. Installs Homebrew (if missing)
-2. Runs `brew bundle` from `~/Brewfile`
-3. Installs mise + Node LTS
-4. Installs Claude Code, Codex and pnpm via their own installers
-
-The `run_once_configure-macos.sh` script also runs once to set sensible macOS system defaults (Finder, Dock, autocorrect, etc.).
-
-### Arch Linux / CachyOS
+One line on a fresh machine:
 
 ```bash
-# 1. Install chezmoi
-sudo pacman -S chezmoi
-
-# 2. Apply dotfiles
-chezmoi init --apply git@github.com:lplatzer/dotfiles-chezmoi.git
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/lplatzer/dotfiles/main/install.sh)"
 ```
 
-The install script installs all tools via `pacman` + optional AUR (paru), then bootstraps mise, Claude Code, Codex and pnpm via their own installers. Personal machines also get Ollama, Telegram, Signal, WhatsApp, and Obsidian.
+[`install.sh`](install.sh) gets the prerequisites first. On macOS that is the Command Line Tools (git) and your password, cached for the whole apply, because Homebrew and a few `.pkg` apps need it. On Linux it is git from apt or pacman (on a bare Debian or Ubuntu, `sudo apt-get install curl` first). Then it installs chezmoi to `~/.local/bin` and runs `chezmoi init --apply lplatzer/dotfiles`.
 
-### Windows
+chezmoi asks its questions on the first run and caches the answers in `~/.config/chezmoi/chezmoi.toml` (`chezmoi init` asks again for new ones; `chezmoi edit-config` changes an answer):
 
-Run the wizard first: it checks the execution policy, winget, OpenSSH and the Claude WSL policy, then runs the apply for you.
+| Prompt | Asked on | Used for |
+|---|---|---|
+| `What type of machine is this` (`personal` / `work`) | all | Which apps, toolchains, signing and agent config the machine gets |
+| `Launcher on Cmd+Space` (`alfred` / `spotlight`) | macOS | Alfred 6 needs a Powerpack licence; with Spotlight, Alfred isn't installed |
+| `Docker Desktop licence for this work Mac` | work Macs | Docker Desktop, or colima with the docker CLI |
+| `Password manager for SSH keys` (`1password` / `none`) | work machines | 1Password's SSH agent, or key files with a passphrase. Personal machines always use 1Password |
+| `Git hosts on this machine` (`github`, `azure-devops`) | all | SSH host config and the keys to create |
+| `Full name`, `Personal email`, `Work email` | all | git identities |
+
+**macOS** needs macOS 15 or later and Apple Silicon for Rex; the rest runs on 13+. The apply runs these scripts, in order:
+
+1. `run_onchange_before_install-brew.sh.tmpl`: Homebrew, then the slim Brewfile (the nvim preview libraries, AeroSpace, htop, GNU make). Re-runs only when the Brewfile changes.
+2. `run_once_configure-macos.sh.tmpl`: Finder, Dock, menu bar, appearance, trackpad and keyboard-shortcut defaults.
+3. `run_once_install-antidote.sh`: the zsh plugin manager.
+4. `run_once_install-tools.sh.tmpl`: mise and the pinned CLIs and runtimes, then Claude Code, Codex and pnpm from their vendors.
+5. `run_once_install-vendor-apps.sh.tmpl`: Rex, browsers, Claude and ChatGPT desktop, VS Code and the rest of the app list, the font, then the login items. Personal Macs get the personal block too.
+6. `run_after_private-config.sh.tmpl`: on personal machines, the private values from 1Password (see [Private values](#private-values)).
+
+Some apps install from a `.pkg` and ask for your password (Logi Options+, and Tailscale on personal Macs). If one fails, run `chezmoi apply` again.
+
+**Linux** depends on the distribution:
+
+- **Arch and CachyOS:** the system, the Hyprland desktop and the CLI stack from pacman, AUR packages through `paru` if it's there, then mise, the vendor CLIs and the Rex server. Personal machines add the 1Password CLI, Tailscale and the messaging apps. The Rex desktop client is in beta on Linux: each apply asks for its download link until `~/.local/bin/rex-app` exists (Enter skips).
+- **Debian and Ubuntu, WSL included:** a shell and CLI setup without a desktop. The build and media prerequisites come from apt, then the same pinned mise stack as the Macs, the vendor CLIs and the Rex server.
+- **NixOS:** the dotfiles only; packages come from the Nix configuration.
+- Other distributions get the config files but no tools.
+
+### Windows### Windows
+
+The wizard checks the execution policy, winget and OpenSSH, runs the apply, then sets up the SSH agent and keys, the Claude WSL policy and Rex:
 
 ```powershell
 irm https://raw.githubusercontent.com/lplatzer/dotfiles/main/scripts/wizard-windows.ps1 -OutFile wizard-windows.ps1
@@ -82,92 +80,105 @@ winget install twpayne.chezmoi
 chezmoi init --apply lplatzer/dotfiles
 ```
 
-The apply runs `winget configure` on `.chezmoitemplates/windows/configuration.winget` (one UAC prompt), installs superwhisper and Keymapp from their vendors, adds the 0xProto Nerd Font for the current user, and merges the Windows Terminal settings into the file Terminal keeps. zsh, mise and the Unix scripts stay off the Windows host: dev tooling lives in WSL.
-
-> macOS-only configs (AeroSpace, LinearMouse, Brewfile) are excluded via `.chezmoiignore` on non-macOS machines.
+The apply runs `winget configure` on `.chezmoitemplates/windows/configuration.winget` (one UAC prompt). It also installs superwhisper and Keymapp from their vendors, adds the 0xProto Nerd Font for the current user, and merges the Windows Terminal settings into the file Terminal keeps. zsh, mise and the Unix scripts stay off the Windows host, because dev tooling lives in WSL ([ADR 0002](docs/adr/0002-code-lives-inside-the-dev-environment.md)).
 
 ### After the first apply: the wizard
 
-Sign-ins, licences, system extensions, privacy permissions and Rex can't be scripted. The wizard walks through them one stage at a time and skips what's already done:
+Sign-ins, licences, system extensions and privacy permissions can't be scripted. The wizard walks through them one stage at a time and skips what's already done:
 
 ```bash
 ~/.local/share/chezmoi/scripts/wizard-mac.sh       # macOS
+~/.local/share/chezmoi/scripts/ssh-keys.sh         # Linux: the SSH keys for git
 ```
 
 On Windows, `scripts/wizard-windows.ps1` (see above) covers the PC.
+
+### SSH keys and signing
+
+Personal machines keep their keys in 1Password, and its SSH agent serves them; commits are signed with the personal key. On work machines, `scripts/ssh-keys.sh` (a wizard stage on macOS and Windows) creates a key for each git host you picked, then opens the page where you add it:
+
+- **With 1Password:** an RSA-4096 key per host, created in 1Password. Its public half goes to `~/.ssh/<host>.pub` so ssh offers the right key. Commits are signed with the GitHub key from the next apply on.
+- **Without:** key files with a passphrase, ECDSA P-384 for GitHub and RSA-4096 for Azure DevOps (it accepts RSA only). The agent keeps them unlocked; on macOS the passphrase sits in the login keychain. These commits aren't signed. On Windows the ssh-agent service ships disabled, and enabling it needs admin rights; the wizard says what to run when it can't.
+
+1Password generates only Ed25519 and RSA keys, so RSA-4096 there; Ed25519 isn't used at all.
+
+### Private values
+
+Some values must not sit in this public repository: which GitHub organisation's repositories use the work identity, and the address of `agent-container`. They live in two local files that the tracked configs include:
+
+- `~/.gitconfig.local`, included last by `~/.gitconfig`:
+
+  ```ini
+  [includeIf "hasconfig:remote.*.url:https://github.com/<work-org>/**"]
+  	path = ~/.gitconfig-work
+  [includeIf "hasconfig:remote.*.url:git@github.com:<work-org>/**"]
+  	path = ~/.gitconfig-work
+  ```
+
+- `~/.ssh/config.local`, included first by `~/.ssh/config`:
+
+  ```
+  Host agent-container
+  	HostName <address>
+  ```
+
+On personal machines the apply writes both from the 1Password item `dotfiles` (fields `work-github-org` and `agent-container-ip`), once, while a file is missing. To fetch them again, delete the file and `~/.local/state/chezmoi-once/private-config`. Elsewhere, write them by hand.
 
 ---
 
 ## Personal vs. work machines
 
-Set `is_personal = true` during the chezmoi prompt to unlock:
+The machine type decides what gets installed:
 
-- **macOS**: 1Password, Little Snitch, JetBrains Toolbox, Figma, Affinity suite, Notion, Shapr3D, WhatsApp, Telegram, Signal, Qobuz
-- **Linux**: 1Password CLI, Ollama, Telegram, Signal, WhatsApp, Obsidian
-- **Git**: SSH commit signing via 1Password agent
+- **Personal Macs:** 1Password and its CLI, Little Snitch, Tailscale, iStat Menus, Linear, Figma, Notion, JetBrains Toolbox, Android Studio, Signal, WhatsApp, Telegram, LocalSend, Shapr3D, Qobuz, Ejectify, Docker Desktop, and for local models Unsloth Desktop, llama.cpp and the Hugging Face CLI. Git commits are signed with the 1Password SSH agent. The `claude-work` profile (`ccp work`) sits next to the personal `claude`.
+- **Personal Linux (Arch):** 1Password CLI, Tailscale, Telegram, Signal, WhatsApp, Obsidian.
+- **Work machines:** the shared app set and dev tools only. Docker Desktop only with a licence; otherwise colima runs the engine for the docker CLI (`colima start` when you need it). `~/.claude` and `~/.codex` get a small, safe config: secrets are never read, and pushes and publishes ask first.
 
-Work machines get the lean set: dev tools, AI CLIs, editors — no personal apps.
+Alfred 6 replaces Spotlight on Cmd+Space only when you pick it as the launcher. Cmd+Shift+Space is freed for 1Password on every Mac: the system shortcut and Siri's shortcut on it are turned off.
 
----
+### Local models
 
-## PAI (Personal AI Infrastructure)
-
-The install scripts include an optional PAI bootstrap block (commented out by default):
+Models live in one place that every engine can read, `~/Models/<creator>/<model>/`:
 
 ```bash
-# PAI_REPO="git@github.com:YOUR_USERNAME/pai.git"
-# [[ ! -d "$HOME/.claude" ]] && git clone "$PAI_REPO" "$HOME/.claude"
+hf download <creator>/<model> --local-dir ~/Models/<creator>/<model>
 ```
 
-Uncomment and set your PAI repo URL to automatically clone it into `~/.claude` on new machines.
+`HF_HOME` points into `~/Models/.hf-cache` and `LLAMA_ARG_MODELS_DIR` at `~/Models`, set in `~/.zshrc` and, for GUI apps such as Unsloth, by a LaunchAgent.
 
----
-
-## Re-applying after changes
+## Day to day## Day to day
 
 ```bash
-# Pull latest and re-apply
-chezmoi update
-
-# Apply without pulling (local edits already in source dir)
-chezmoi apply
-
-# Preview what would change
-chezmoi diff
+chezmoi update   # pull and apply
+chezmoi diff     # preview what an apply would change
+chezmoi apply    # apply local edits from the source directory
+chezmoi edit-config   # change an answer to the first-run prompts
 ```
+
+`run_once_` scripts re-run whenever their rendered content changes, so every step in them checks before it installs.
 
 ---
 
-## Repository structure
+## Repository layout
 
 ```
-dotfiles/
-├── .chezmoi.toml.tmpl          # chezmoi config — prompts for name, email, is_personal
-├── .chezmoiignore              # skips macOS-only configs on Linux/Windows
-├── Brewfile.tmpl               # Homebrew packages (macOS)
-├── dot_zshrc.tmpl              # ~/.zshrc
-├── dot_zsh_plugins.txt         # antidote plugin list
-├── dot_gitconfig.tmpl          # ~/.gitconfig
-├── dot_gitconfig-github.tmpl   # identity for github.com remotes
-├── dot_gitconfig-azure.tmpl    # identity for dev.azure.com remotes
-├── dot_gitignore_global        # global .gitignore
-├── dot_aerospace.toml          # AeroSpace tiling WM (macOS only)
-├── dot_config/
-│   ├── linearmouse/            # mouse configuration (macOS only)
-│   └── starship.toml           # prompt theme
-├── .chezmoiexternal.toml       # ~/.config/nvim from github.com/lplatzer/nvim
-├── private_dot_ssh/
-│   └── config.tmpl             # SSH config (1Password agent on personal machines)
-├── run_once_install-tools.sh.tmpl   # cross-platform tool bootstrap (macOS/Arch)
-└── run_once_configure-macos.sh     # macOS system defaults
-```
-
----
-
-## Updating answers to chezmoi prompts
-
-Answers to `promptStringOnce`/`promptBoolOnce` are cached in `~/.config/chezmoi/chezmoi.toml`. To change them:
-
-```bash
-chezmoi edit-config
+.
+├── .chezmoi.toml.tmpl            # first-run prompts → template data
+├── .chezmoiignore                # per-OS and per-machine-type exclusions
+├── .chezmoiexternal.toml         # ~/.config/nvim from lplatzer/nvim
+├── .chezmoitemplates/            # shared bodies: Claude settings, agent rules, winget config, distro
+├── install.sh                    # fresh-machine bootstrap (macOS, Linux)
+├── Brewfile.tmpl                 # Homebrew: nvim preview libraries, AeroSpace, htop, make
+├── dot_zshrc.tmpl, dot_zprofile.tmpl, dot_zsh_plugins.txt
+├── dot_gitconfig*.tmpl           # git identity per host, work identity, signing
+├── dot_aerospace.toml            # AeroSpace (macOS)
+├── dot_glzr/                     # GlazeWM (Windows)
+├── dot_config/                   # mise, starship, lazygit, hypr, waybar, …
+├── dot_claude/, dot_codex/       # agent config, work machines only
+├── private_Library/              # keyboard layout, lazygit link, models LaunchAgent (macOS)
+├── AppData/                      # Windows Terminal settings
+├── private_dot_ssh/config.tmpl   # SSH config: 1Password agent or key files, per git host
+├── run_*                         # install and configure scripts, see Quick start
+├── scripts/                      # fresh-machine wizards and ssh-keys.sh (not deployed)
+└── docs/adr/                     # architecture decisions (not deployed)
 ```
