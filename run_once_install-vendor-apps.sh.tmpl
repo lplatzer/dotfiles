@@ -26,10 +26,17 @@ export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 have_app() { [[ -d "/Applications/$1" ]]; }
 warn() { echo "  ! $*" >&2; }
 
-# Copy every .app from a directory into /Applications and clear quarantine.
+# Copy the target .app from a directory into /Applications and clear quarantine. Only
+# that bundle: some images also carry uninstallers or helper apps. If the bundle is named
+# differently in the image, fall back to the only .app there.
 install_apps_from() {
-  local dir="$1" app="$2"
-  cp -R "$dir/"*.app /Applications/ || { warn "copy failed: $app"; return 1; }
+  local dir="$1" app="$2" src="$1/$2"
+  if [[ ! -d "$src" ]]; then
+    local found=("$dir"/*.app)
+    [[ ${#found[@]} -eq 1 && -d "${found[0]}" ]] || { warn "no $app in the download"; return 1; }
+    src="${found[0]}"
+  fi
+  cp -R "$src" "/Applications/$app" || { warn "copy failed: $app"; return 1; }
   xattr -dr com.apple.quarantine "/Applications/$app" 2>/dev/null || true
 }
 
