@@ -35,6 +35,27 @@ yazi = "26.9.1"
 "7zip" = "26.06"
 jq = "1.8.2"
 mas = "7.0.0"
+git-lfs = "3.8.1"
+git-filter-repo = "2.47.0"
+opentofu = "1.13.11"
+nushell = "0.117.0"
+"pipx:ansible" = "15.1.0"
+{{- if not .docker_desktop }}
+
+# Containers without Docker Desktop (work Macs without a licence): colima runs the
+# engine in a small VM, on demand (`colima start`), for the plain docker CLI.
+colima = "0.10.3"
+lima = "2.3.1"
+docker-cli = "29.10.1"
+docker-compose = "5.8.1"
+{{- end }}
+{{- if .is_personal }}
+
+# Local models (~/Models): llama.cpp's macOS arm64 build, and the hf CLI for
+# `hf download <creator>/<model> --local-dir ~/Models/<creator>/<model>`.
+"llama.cpp" = { version = "13081", asset_pattern = "llama-*-bin-macos-arm64.tar.gz" }
+"pipx:huggingface_hub" = "2.6.0"
+{{- end }}
 
 # Neovim and its helpers (the Brewfile has the preview libraries mise can't provide)
 neovim = "0.12.6"

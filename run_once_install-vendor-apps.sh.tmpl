@@ -15,6 +15,8 @@
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
 IS_PERSONAL={{ if .is_personal }}true{{ else }}false{{ end }}
+LAUNCHER={{ .launcher | default "spotlight" | quote }}
+DOCKER_DESKTOP={{ if .docker_desktop }}true{{ else }}false{{ end }}
 UA="Mozilla/5.0"
 # mas comes from mise (run_once_install-tools runs before this script).
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
@@ -65,14 +67,14 @@ fetch_zip_app() {
   rm -rf "$tmp"
 }
 
-# $1 = download URL (.tar.gz), $2 = target bundle name
-fetch_tgz_app() {
+# $1 = download URL (.tar.gz, .tar.xz, …; tar detects the format), $2 = target bundle name
+fetch_tar_app() {
   local url="$1" app="$2"
   [[ -z "$url" ]] && { warn "no URL resolved for $app — skipping"; return 1; }
   have_app "$app" && return 0
   local tmp; tmp=$(mktemp -d)
   mkdir -p "$tmp/unz"
-  curl -fsSL -A "$UA" "$url" | tar -xzf - -C "$tmp/unz" && install_apps_from "$tmp/unz" "$app" \
+  curl -fsSL -A "$UA" "$url" | tar -xf - -C "$tmp/unz" && install_apps_from "$tmp/unz" "$app" \
     || warn "fetch failed: $app ($url)"
   rm -rf "$tmp"
 }
@@ -145,9 +147,6 @@ fi
 # VS Code — Microsoft's stable "latest" endpoint (a zip)
 fetch_zip_app "https://update.code.visualstudio.com/latest/darwin-universal/stable" "Visual Studio Code.app"
 
-# Ollama
-fetch_dmg_app "https://ollama.com/download/Ollama.dmg" "Ollama.app"
-
 # Obsidian — GitHub releases
 if ! have_app "Obsidian.app"; then
   OBSIDIAN_URL=$(curl -fsSL "https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest" \
@@ -155,10 +154,18 @@ if ! have_app "Obsidian.app"; then
   fetch_dmg_app "$OBSIDIAN_URL" "Obsidian.app"
 fi
 
-# Alfred 5 — its update feed (a plist) names the current .tar.gz
-if ! have_app "Alfred 5.app"; then
-  ALFRED_URL=$(curl -fsSL "https://www.alfredapp.com/app/update5/general.xml" | plutil -extract location raw - 2>/dev/null)
-  fetch_tgz_app "$ALFRED_URL" "Alfred 5.app"
+# Alfred 6 — only when it is the launcher (it needs a Powerpack licence). Its update
+# feed (a plist) names the current .tar.xz.
+if [[ "$LAUNCHER" == "alfred" ]] && ! have_app "Alfred 6.app"; then
+  ALFRED_URL=$(curl -fsSL "https://www.alfredapp.com/app/update6/general.xml" | plutil -extract location raw - 2>/dev/null)
+  fetch_tar_app "$ALFRED_URL" "Alfred 6.app"
+fi
+
+# Containers until the dev VM exists: Docker Desktop where it is free or licensed
+# (personal Macs, licensed work Macs); colima + the docker CLI from mise otherwise.
+if [[ "$DOCKER_DESKTOP" == "true" ]]; then
+  DOCKER_ARCH=$([[ "$(uname -m)" == "arm64" ]] && echo arm64 || echo amd64)
+  fetch_dmg_app "https://desktop.docker.com/mac/main/${DOCKER_ARCH}/Docker.dmg" "Docker.app"
 fi
 
 # Menu bar, Dock and window tools
@@ -273,6 +280,9 @@ if [[ "$IS_PERSONAL" == "true" ]]; then
   have_app "Ejectify.app" || fetch_zip_app \
     "$(appcast_url "https://ejectify.app/updates/appcast.xml" '[^"]*\.zip')" "Ejectify.app"
 
+  # Unsloth Desktop — fine-tuning and local models; models live in ~/Models
+  fetch_dmg_app "https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-MacOS.dmg" "Unsloth.app"
+
   # Mac App Store (the vendors' channel for these)
   mas_app 1091675654 "Shapr3D.app"
   mas_app 310633997  "WhatsApp.app"
@@ -280,3 +290,17 @@ if [[ "$IS_PERSONAL" == "true" ]]; then
   mas_app 1661733229 "LocalSend.app"
 
 fi
+
+# ── Login items ──────────────────────────────────────────────────────────────
+# Menu bar and window tools start at login. System Events asks once for permission to
+# be automated (the wizard mentions it); apps that aren't installed are skipped.
+LOGIN_APPS=(AeroSpace DockDoor Swish "Bartender 7" LinearMouse AlDente "CleanShot X" superwhisper Rex)
+[[ "$LAUNCHER" == "alfred" ]] && LOGIN_APPS+=("Alfred 6")
+[[ "$IS_PERSONAL" == "true" ]] && LOGIN_APPS+=(1Password "iStat Menus")
+CURRENT_ITEMS=$(osascript -e 'tell application "System Events" to get the name of every login item' 2>/dev/null)
+for name in "${LOGIN_APPS[@]}"; do
+  have_app "$name.app" || continue
+  grep -qF "$name" <<<"$CURRENT_ITEMS" && continue
+  osascript -e "tell application \"System Events\" to make login item at end with properties {path:\"/Applications/$name.app\", hidden:true}" >/dev/null \
+    || warn "login item not added: $name"
+done

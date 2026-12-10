@@ -214,6 +214,7 @@ PRIVACY="x-apple.systempreferences:com.apple.preference.security"
 
 # Machine type from chezmoi's data; personal stages are skipped on work Macs.
 IS_PERSONAL=$(chezmoi data --format json 2>/dev/null | jq -r '.is_personal // empty' 2>/dev/null || true)
+LAUNCHER=$(chezmoi data --format json 2>/dev/null | jq -r '.launcher // "spotlight"' 2>/dev/null || echo spotlight)
 if [[ "$IS_PERSONAL" != "true" && "$IS_PERSONAL" != "false" ]]; then
   if confirm "Is this a personal Mac? (No = work Mac)"; then IS_PERSONAL=true; else IS_PERSONAL=false; fi
 fi
@@ -300,9 +301,10 @@ fi
 # ── Licences ─────────────────────────────────────────────────────────────────
 stage "Licences and sign-ins"
 say "Each app opens in turn. Enter its licence (from your password manager) or sign in."
-LICENCED=("Alfred 5:Preferences → Powerpack → Activate" "Bartender 7:Settings → License" \
+LICENCED=("Bartender 7:Settings → License" \
   "CleanShot X:Settings → General → License" "Swish:Settings → License" \
   "superwhisper:sign in to your account" "AlDente:Settings → Pro (upgrades the app in place)")
+[[ "$LAUNCHER" == "alfred" ]] && LICENCED+=("Alfred 6:Preferences → Powerpack → Activate")
 [[ "$IS_PERSONAL" == "true" ]] && LICENCED+=("iStat Menus:Settings → License")
 for entry in "${LICENCED[@]}"; do
   app="${entry%%:*}"; where="${entry#*:}"
@@ -318,24 +320,26 @@ say "These apps need Accessibility, and some Screen Recording. Launching each on
 say "triggers its prompt; grant them here in one go."
 for app in AeroSpace DockDoor LinearMouse; do have_app "$app.app" && launch_app "$app"; done
 open_url "$PRIVACY?Privacy_Accessibility"
-step "Accessibility: turn on AeroSpace, Alfred 5, Bartender 7, DockDoor, LinearMouse, Swish, superwhisper, CleanShot X."
+step "Accessibility: turn on AeroSpace, Alfred 6 (if you use it), Bartender 7, DockDoor, LinearMouse, Swish, superwhisper, CleanShot X."
 pause "Done? Press Enter for Screen Recording."
 open_url "$PRIVACY?Privacy_ScreenCapture"
 step "Screen & System Audio Recording: turn on Bartender 7, CleanShot X, DockDoor."
 note "superwhisper asks for the microphone on first dictation."
 pause
 
-# ── Ollama ───────────────────────────────────────────────────────────────────
-stage "Ollama command line"
-if command -v ollama >/dev/null 2>&1; then
-  say "ollama is on PATH. Nothing to do."
+# ── Containers ───────────────────────────────────────────────────────────────
+stage "Containers"
+if have_app "Docker.app"; then
+  launch_app "Docker"
+  step "Docker Desktop: accept the terms and let it install its helper (password once)."
+  note "Personal use is free; on a work Mac only with your company's licence."
+elif command -v colima >/dev/null 2>&1; then
+  say "No Docker Desktop on this Mac: colima runs the engine for the docker CLI."
+  step "When you need containers: colima start   (and colima stop afterwards)."
 else
-  launch_app "Ollama"
-  step "Ollama asks to install its command line tool: accept and enter your password."
-  pause "Done? Press Enter to check."
-  command -v ollama >/dev/null 2>&1 && printf '  %s✓%s ollama on PATH\n' "$GREEN" "$RESET" \
-    || { SKIPPED+=("Ollama CLI link (open Ollama → install command line)"); warn "ollama still not on PATH"; }
+  warn "Neither Docker Desktop nor colima is installed: rerun chezmoi apply."
 fi
+note "Login items: chezmoi added them; System Events asked once for permission to do it."
 pause
 
 # ── Keyboard layouts ─────────────────────────────────────────────────────────

@@ -10,6 +10,13 @@ fi
 # PATH
 export PATH="$HOME/.local/bin:$PATH"
 
+# Local AI models: one folder any engine can be pointed at, ~/Models/<creator>/<model>/
+# (`hf download <creator>/<model> --local-dir ~/Models/<creator>/<model>`). Tools that only
+# know the Hugging Face cache (Unsloth, llama.cpp's -hf) use ~/Models/.hf-cache; llama-server
+# in router mode serves all of ~/Models. GUI apps get the same values from a LaunchAgent.
+export HF_HOME="$HOME/Models/.hf-cache"
+export LLAMA_ARG_MODELS_DIR="$HOME/Models"
+
 # pnpm (its own installer; global CLIs from `pnpm add -g` land in $PNPM_HOME/bin)
 export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
 export PATH="$PNPM_HOME/bin:$PATH"
