@@ -2,15 +2,24 @@
 	name  = {{ .name }}
 	email = {{ .email }}
 
-{{ if .is_personal }}
+{{- /* Commits are signed only with 1Password: personal machines use the registered
+       personal key; work machines with 1Password use their GitHub key once
+       scripts/ssh-keys.sh has created it. */ -}}
+{{- $signingKey := "" -}}
+{{- if .is_personal -}}
+{{-   $signingKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGL1teb4X1/t0Z+6bvzP8HpUMlc5WlIhYotQBh2dSq95" -}}
+{{- else if and (eq (get . "password_manager" | default "none") "1password") (stat (joinPath .chezmoi.homeDir ".ssh" "github.pub")) -}}
+{{-   $signingKey = "~/.ssh/github.pub" -}}
+{{- end }}
+{{- if $signingKey }}
 [user]
-	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGL1teb4X1/t0Z+6bvzP8HpUMlc5WlIhYotQBh2dSq95
+	signingkey = {{ $signingKey }}
 
 [gpg]
 	format = ssh
 
 [gpg "ssh"]
-	program = {{ if eq .chezmoi.os "darwin" }}/Applications/1Password.app/Contents/MacOS/op-ssh-sign{{ else if eq .chezmoi.os "linux" }}/usr/bin/op-ssh-sign{{ end }}
+	program = {{ if eq .chezmoi.os "darwin" }}/Applications/1Password.app/Contents/MacOS/op-ssh-sign{{ else if eq .chezmoi.os "linux" }}/usr/bin/op-ssh-sign{{ else }}{{ joinPath .chezmoi.homeDir "AppData/Local/1Password/app/8/op-ssh-sign.exe" | replace "\\" "/" }}{{ end }}
 
 [commit]
 	gpgsign = true
@@ -50,3 +59,25 @@
 [alias]
 	lg = log --oneline --graph --decorate --all
 	st = status -sb
+{{- if ne .chezmoi.os "windows" }}
+
+# HTTPS to GitHub through the gh CLI's login (Git for Windows has its own manager)
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+{{- end }}
+
+[filter "lfs"]
+	clean    = git-lfs clean -- %f
+	smudge   = git-lfs smudge -- %f
+	process  = git-lfs filter-process
+	required = true
+
+# Last, so it can override anything above: machine-specific settings, such as which
+# remotes use ~/.gitconfig-work (see run_after_private-config.sh)
+[include]
+	path = ~/.gitconfig.local

@@ -1,0 +1,49 @@
+#!/bin/bash
+# Machine values that must not sit in this public repo, written once from the
+# 1Password item "dotfiles" (personal machines only):
+#   work-github-org     → ~/.gitconfig.local: that organisation's remotes use ~/.gitconfig-work
+#   agent-container-ip  → ~/.ssh/config.local: HostName for agent-container
+# One attempt per machine (a missing item would otherwise mean a 1Password prompt on
+# every apply): to try again, delete the file(s) and ~/.local/state/chezmoi-once/private-config.
+# Without op, or without the item, write the files by hand (see the README).
+{{- if not .is_personal }}
+exit 0
+{{- end }}
+
+GIT_LOCAL="$HOME/.gitconfig.local"
+SSH_LOCAL="$HOME/.ssh/config.local"
+MARKER="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi-once/private-config"
+[[ -e "$GIT_LOCAL" && -e "$SSH_LOCAL" ]] && exit 0
+[[ -e "$MARKER" ]] && exit 0
+command -v op >/dev/null 2>&1 || exit 0
+# Not signed in (or the app integration is off): stay quiet; the wizard sets it up.
+op whoami >/dev/null 2>&1 || exit 0
+
+field() { op item get dotfiles --fields "label=$1" --reveal 2>/dev/null; }
+
+if [[ ! -e "$GIT_LOCAL" ]]; then
+  org=$(field work-github-org)
+  if [[ -n "$org" ]]; then
+    cat > "$GIT_LOCAL" <<GIT
+# Written by chezmoi from 1Password (item "dotfiles"); delete it and ~/.local/state/chezmoi-once/private-config to fetch again.
+[includeIf "hasconfig:remote.*.url:https://github.com/$org/**"]
+	path = ~/.gitconfig-work
+[includeIf "hasconfig:remote.*.url:git@github.com:$org/**"]
+	path = ~/.gitconfig-work
+GIT
+  else
+    echo "private-config: no work-github-org in the 1Password item \"dotfiles\"; ~/.gitconfig.local not written" >&2
+  fi
+fi
+
+if [[ ! -e "$SSH_LOCAL" ]]; then
+  ip=$(field agent-container-ip)
+  if [[ -n "$ip" ]]; then
+    umask 077
+    printf '# Written by chezmoi from 1Password (item "dotfiles"); delete it and ~/.local/state/chezmoi-once/private-config to fetch again.\nHost agent-container\n\tHostName %s\n' "$ip" > "$SSH_LOCAL"
+  else
+    echo "private-config: no agent-container-ip in the 1Password item \"dotfiles\"; ~/.ssh/config.local not written" >&2
+  fi
+fi
+mkdir -p "$(dirname "$MARKER")" && touch "$MARKER"
+exit 0

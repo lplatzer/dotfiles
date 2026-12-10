@@ -1,18 +1,46 @@
-Host *
-{{ if and .is_personal (eq .chezmoi.os "darwin") }}
-	IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
-{{ else if and .is_personal (eq .chezmoi.os "linux") }}
-	IdentityAgent "~/.1password/agent.sock"
-{{ end }}
-{{ if .is_personal }}
-# Azure DevOps: only offer the 1Password key "Azure DevOps SSH key" (RSA; Azure DevOps rejects ed25519).
-# The .pub file only selects which agent key to use; the private key stays in 1Password.
-Host ssh.dev.azure.com vs-ssh.visualstudio.com
-	IdentityFile ~/.ssh/azure-devops.pub
-	IdentitiesOnly yes
+# Machine-specific hosts and values that stay out of the public repo (written from
+# 1Password by run_after_private-config.sh on personal machines, or by hand).
+Include ~/.ssh/config.local
 
-# Tailnet host: the short name resolves through Tailscale MagicDNS, so no IP or
-# tailnet domain is needed here.
+{{- /* Defaults for a config written before these prompts existed */}}
+{{- $op := eq (get . "password_manager" | default (ternary "1password" "none" .is_personal)) "1password" }}
+{{- $hosts := get . "git_hosts" | default (ternary (list "github" "azure-devops") (list "github") .is_personal) }}
+
+Host *
+{{- if and $op (eq .chezmoi.os "darwin") }}
+	IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+{{- else if and $op (eq .chezmoi.os "linux") }}
+	IdentityAgent "~/.1password/agent.sock"
+{{- else if not $op }}
+	# Key files with a passphrase: the agent keeps them unlocked after first use
+	# (on macOS the passphrase sits in the login keychain).
+	IgnoreUnknown UseKeychain
+	AddKeysToAgent yes
+{{-   if eq .chezmoi.os "darwin" }}
+	UseKeychain yes
+{{-   end }}
+{{- end }}
+{{- /* With 1Password the .pub file only picks which agent key to offer; without it
+       the private key file next to it is used. scripts/ssh-keys.sh creates both. */}}
+{{- $suffix := ternary ".pub" "" $op }}
+{{- /* Personal machines: the agent offers the vault's GitHub key without a hint */}}
+{{- if and (has "github" $hosts) (or (not $op) (not .is_personal)) }}
+
+# GitHub: ECDSA P-384 key file, or an RSA-4096 key in 1Password (scripts/ssh-keys.sh)
+Host github.com
+	IdentityFile ~/.ssh/github{{ $suffix }}
+	IdentitiesOnly yes
+{{- end }}
+{{- if has "azure-devops" $hosts }}
+
+# Azure DevOps accepts RSA keys only (current and legacy host)
+Host ssh.dev.azure.com vs-ssh.visualstudio.com
+	IdentityFile ~/.ssh/azure-devops{{ $suffix }}
+	IdentitiesOnly yes
+{{- end }}
+{{- if .is_personal }}
+
+# Tailnet host; its HostName comes from ~/.ssh/config.local
 Host agent-container
 	User root
-{{ end }}
+{{- end }}

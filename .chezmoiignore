@@ -26,6 +26,12 @@ scripts
 .config/claude-profiles
 {{ end }}
 
+# The personal Azure DevOps key's .pub (it selects that 1Password key); other machines
+# get their own from scripts/ssh-keys.sh.
+{{ if not (and .is_personal (has "azure-devops" (get . "git_hosts" | default (ternary (list "github" "azure-devops") (list "github") .is_personal)))) }}
+.ssh/azure-devops.pub
+{{ end }}
+
 # macOS-only configs — skip on Linux
 {{ if ne .chezmoi.os "darwin" }}
 Brewfile
@@ -61,6 +67,7 @@ install-brew.sh
 install-tools.sh
 install-vendor-apps.sh
 configure-macos.sh
+private-config.sh
 {{ else }}
 # Windows-only
 AppData
