@@ -6,8 +6,7 @@
 # the app matrix: everything above the personal block goes on every Mac.
 #
 # Not here, on purpose:
-# - Rex and Affinity: manual, through the fresh-machine wizard (Rex's install command
-#   must never be in this public repo; Affinity needs a Canva sign-in).
+# - Affinity: manual, through the fresh-machine wizard (it needs a Canva sign-in).
 # - Wireshark: installed on demand.
 # - CLIs (incl. 1Password CLI): pinned in ~/.config/mise/config.toml.
 #
@@ -106,6 +105,18 @@ if ! ls "$HOME/Library/Fonts/"0xProtoNerdFont-*.ttf >/dev/null 2>&1; then
 fi
 
 # ── All Macs ─────────────────────────────────────────────────────────────────
+
+# Rex — the terminal (Hyper+Enter in AeroSpace). Public since 1.0: its own Sparkle
+# feed, newest first. Apple Silicon only, macOS 15 or later. Work Macs take the stable
+# channel, personal Macs preview; the app keeps updating from the feed it came from.
+REX_CHANNEL={{ if .is_personal }}preview{{ else }}stable{{ end }}
+if ! have_app "Rex.app"; then
+  if [[ "$(uname -m)" == "arm64" ]]; then
+    fetch_dmg_app "$(appcast_url "https://dl.superlogical.com/public/rex-app/${REX_CHANNEL}-arm64/appcast.xml" '[^"]*\.dmg')" "Rex.app"
+  else
+    warn "Rex for Mac is Apple Silicon only — not installed"
+  fi
+fi
 
 # Browsers
 fetch_dmg_app "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg" "Google Chrome.app"

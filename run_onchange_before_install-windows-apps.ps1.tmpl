@@ -49,6 +49,32 @@ Install-Vendor 'superwhisper' '*superwhisper*' "https://api.superwhisper.com/dow
 # Keymapp: Inno Setup installer
 Install-Vendor 'Keymapp' '*keymapp*' 'https://oryx.nyc3.cdn.digitaloceanspaces.com/keymapp/keymapp-latest.exe' '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 
+# ── Rex server (public) ────────────────────────────────────────────────────
+# From Rex's own winget source (a REST source). Adding a source needs admin, so this asks
+# for elevation once; without admin rights it warns and the wizard's Rex stage picks it up
+# later. `rex server install --user` then starts the server at sign-in, without admin.
+# The Rex for Windows client is an alpha: the wizard asks for its download link.
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+  if (-not (Get-Command rex -ErrorAction SilentlyContinue)) {
+    $rexSetup = 'winget source add --name rex --arg https://pkgs.superlogical.com/rex/winget --type Microsoft.Rest --accept-source-agreements; ' +
+                'winget install --id Superlogical.RexServer --source rex --exact --silent --accept-package-agreements --accept-source-agreements'
+    try {
+      $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', $rexSetup
+      if ($p.ExitCode -ne 0) { Write-Warning "Rex server install exited with $($p.ExitCode)" }
+    } catch {
+      Write-Warning 'Rex server not installed: it needs admin rights once (winget source). The wizard''s Rex stage repeats this when you have admin.'
+    }
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  }
+  if (Get-Command rex -ErrorAction SilentlyContinue) {
+    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (-not (Get-ItemProperty $run -ErrorAction SilentlyContinue | Get-Member -Name 'Rex*' -ErrorAction SilentlyContinue)) {
+      rex server install --user
+      if ($LASTEXITCODE -ne 0) { Write-Warning 'rex server install --user failed. Rerun it by hand.' }
+    }
+  }
+}
+
 # ── 0xProto Nerd Font (per user, no admin) ─────────────────────────────────
 $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
 if (-not (Test-Path (Join-Path $fontDir '0xProtoNerdFont-Regular.ttf'))) {

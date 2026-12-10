@@ -226,10 +226,14 @@ stage "Rex"
 if have_app "Rex*.app"; then
   say "Rex is installed. Nothing to do."
 else
-  say "Rex is a closed beta: its install command is deliberately not in this public repo."
-  step "Install Rex the way your beta invite describes."
-  step "Open it once and sign in. Hyper+Enter opens it from then on."
+  say "chezmoi apply installs Rex from its public update feed (Apple Silicon only)."
+  if [[ "$(uname -m)" != "arm64" ]]; then
+    warn "This is an Intel Mac: there is no Rex build for it. Hyper+Enter won't open a terminal."
+  else
+    step "The download failed during apply. Rerun it: chezmoi apply, then run this wizard again."
+  fi
 fi
+say "Open Rex once so macOS registers it; Hyper+Enter opens it from then on."
 pause
 
 if [[ "$IS_PERSONAL" == "true" ]]; then

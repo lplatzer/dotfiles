@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Continue'
 $script:Index = 0
 $script:Skipped = New-Object System.Collections.Generic.List[string]
-$TotalStages = 8
+$TotalStages = 9
 
 function Clear-Stage { try { Clear-Host } catch { } }
 function Stage([string]$Name) {
@@ -116,6 +116,33 @@ if (-not $policy) {
     Skip 'Claude WSL sessions are disabled by policy: ask IT to set HKLM\SOFTWARE\Policies\Claude\disableWslSessions to 0 (or remove it)'
   }
 }
+Pause-Step
+
+# ── Rex ────────────────────────────────────────────────────────────────────
+Stage 'Rex: server and the alpha client'
+if (Get-Command rex -ErrorAction SilentlyContinue) {
+  Ok 'The Rex server is installed (chezmoi apply did it).'
+} elseif (Test-Admin) {
+  if (Confirm-Step 'Install the Rex server now (adds the rex winget source)?') {
+    winget source add --name rex --arg https://pkgs.superlogical.com/rex/winget --type Microsoft.Rest --accept-source-agreements
+    winget install --id Superlogical.RexServer --source rex --exact --silent --accept-package-agreements --accept-source-agreements
+    Note 'Then run chezmoi apply again: it starts the server at sign-in.'
+  }
+} else {
+  Skip 'Rex server: needs admin once for the winget source. Re-run this wizard as admin when you have it.'
+}
+Say 'Rex for Windows (the app) is an alpha for enrolled testers; Windows Terminal stays until then.'
+$rexUrl = Read-Host '  ? Rex for Windows alpha download URL (Enter skips)'
+if ($rexUrl) {
+  $ext = [IO.Path]::GetExtension(([Uri]$rexUrl).AbsolutePath); if (-not $ext) { $ext = '.exe' }
+  $exe = Join-Path $env:TEMP "rex-windows-setup$ext"   # .exe or .msi; Start-Process runs either
+  try {
+    Invoke-WebRequest -Uri $rexUrl -OutFile $exe -UseBasicParsing
+    Start-Process -FilePath $exe -Wait
+    Ok 'Rex for Windows installer finished.'
+  } catch { Warn "Rex for Windows download or install failed: $_" }
+  finally { Remove-Item $exe -ErrorAction SilentlyContinue }
+} else { Note 'Skipped; the next wizard run asks again.' }
 Pause-Step
 
 # ── 6. Sign-ins and licences ───────────────────────────────────────────────
