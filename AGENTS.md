@@ -1,4 +1,4 @@
-# AGENTS.md — AI agent instructions for lplatzer/dotfiles-chezmoi
+# AGENTS.md — AI agent instructions for lplatzer/dotfiles
 
 This file tells AI coding agents how this repository works, what conventions to follow, and what not to break.
 
@@ -17,8 +17,12 @@ Dotfiles managed by [chezmoi](https://chezmoi.io). chezmoi translates files in t
 | `dot_foo` | `~/.foo` | The `dot_` prefix becomes `.` |
 | `dot_config/bar` | `~/.config/bar` | Nested paths work the same way |
 | `dot_foo.tmpl` | `~/.foo` | `.tmpl` stripped; file is rendered as Go template |
-| `private_dot_foo` | `~/.foo` | Same as dot_, but chezmoi sets chmod 600 |
-| `run_once_*.sh` | Not deployed | Executed once on `chezmoi apply`; re-runs if content changes |
+| `private_dot_foo` | `~/.foo` | Same as dot_, but chezmoi sets chmod 600 (700 for directories) |
+| `private_Library/…` | `~/Library/…` | Any source directory that maps onto an existing macOS directory under `~/Library` takes `private_`, or chezmoi loosens it from 0700 to 0755 |
+| `modify_foo` | `~/foo` | Merges into a file the app maintains. Without `.tmpl` and with `{{- /* chezmoi:modify-template */ -}}` on line 1 it is a template that reads the current file from `.chezmoi.stdin`; **without that marker chezmoi executes it as a script** |
+| `symlink_foo` | `~/foo` | A symlink; the file content is the link target |
+| `run_once_*.sh` | Not deployed | Executed on `chezmoi apply`; re-runs whenever its rendered content changes |
+| `run_onchange_*` | Not deployed | Re-runs when its rendered content changes (embed a hash to track another file) |
 | `Brewfile.tmpl` | `~/Brewfile` | No `dot_` prefix — deploys to `$HOME/Brewfile` directly |
 
 **Never rename files** without understanding the chezmoi convention. A rename of `dot_zshrc.tmpl` to `zshrc.tmpl` would deploy `~/zshrc` instead of `~/.zshrc`, silently breaking the shell.
@@ -33,12 +37,18 @@ All template variables come from `.chezmoi.toml.tmpl`. The prompts run once per 
 |---|---|---|
 | `.name` | string | Full name in `~/.gitconfig` |
 | `.email` | string | Default git identity |
-| `.github_email` | string | `~/.gitconfig-github` identity |
-| `.azure_name` | string | `~/.gitconfig-azure` identity |
-| `.azure_email` | string | `~/.gitconfig-azure` identity |
-| `.is_personal` | bool | Gates personal apps and commit signing |
+| `.work_email` | string | `~/.gitconfig-azure` identity |
+| `.machine_type` | string | `"personal"` or `"work"` |
+| `.is_personal` | bool | `machine_type == "personal"`; gates personal apps, signing, agent config |
+| `.launcher` | string | `"alfred"` or `"spotlight"` (macOS): Alfred 6, its login item and Spotlight's Cmd+Space |
+| `.docker_desktop` | bool | Docker Desktop (personal Macs, licensed work Macs); colima + docker CLI otherwise |
+| `.password_manager` | string | `"1password"` (always on personal machines) or `"none"`: SSH agent, keys, signing |
+| `.git_hosts` | list | `"github"`, `"azure-devops"`: SSH host blocks and the keys `scripts/ssh-keys.sh` creates |
 | `.chezmoi.os` | builtin | `"darwin"` / `"linux"` / `"windows"` |
 | `.chezmoi.arch` | builtin | `"amd64"` / `"arm64"` |
+| `includeTemplate "distro" .` | partial | `darwin`, `windows`, `arch`, `debian` (Ubuntu and WSL too), `nixos` or `linux` |
+
+A config written before a prompt existed lacks its key: read newer keys with `get . "key" | default …`, never `.key`, or the apply fails on such machines.
 
 ### Common template patterns
 
@@ -59,8 +69,10 @@ Always use `{{ ... }}` (no whitespace trimming) unless you understand when `{{- 
 
 The install script (`run_once_install-tools.sh.tmpl`) handles two branches. When adding a tool, add it to both unless it is genuinely OS-specific:
 
-- `Darwin` — Homebrew + `brew bundle` (Brewfile.tmpl), then manual installers for things not in Homebrew
+- `Darwin` — CLIs and runtimes pinned in `dot_config/mise/config.toml.tmpl`; GUI apps from vendor installers in `run_once_install-vendor-apps.sh.tmpl`; Homebrew (`Brewfile.tmpl`, via `run_onchange_before_install-brew.sh.tmpl`) only for what has no vendor installer
 - `pacman` (Arch/CachyOS) — `pacman -S` for packaged tools, AUR via `paru` for the rest
+
+Windows has its own path: `run_onchange_before_install-windows-apps.ps1.tmpl` applies `.chezmoitemplates/windows/configuration.winget`. Other Linux distributions are not supported yet.
 
 The `.chezmoiignore` file uses a template block to skip macOS-only source files on non-Darwin machines:
 
@@ -98,15 +110,7 @@ chezmoi add --template ~/.config/somefile
 
 ## Brewfile changes
 
-`Brewfile.tmpl` uses the `.is_personal` variable to gate personal casks:
-
-```
-{{ if .is_personal }}
-cask "1password"
-{{ end }}
-```
-
-Keep the non-personal section lean — it installs on all macOS machines including work laptops. Everything that is personal-only goes inside the `is_personal` block.
+`Brewfile.tmpl` is deliberately tiny: the nvim preview libraries and AeroSpace, which have no vendor installer ([ADR 0003](docs/adr/0003-vendor-installers-over-homebrew-casks.md)). A new GUI app goes into `run_once_install-vendor-apps.sh.tmpl` instead, inside the `IS_PERSONAL` block if it is personal-only; a new CLI goes into the mise config.
 
 ---
 
@@ -114,8 +118,16 @@ Keep the non-personal section lean — it installs on all macOS machines includi
 
 Scripts named `run_once_*` execute on `chezmoi apply` when their content changes (chezmoi hashes the file). They are idempotent by design — every install step guards with `command -v` or existence checks before running. Do not break idempotency.
 
-- `run_once_install-tools.sh.tmpl` — cross-platform tool bootstrap
-- `run_once_configure-macos.sh` — macOS `defaults write` settings (exits immediately on non-Darwin)
+- `run_onchange_before_install-brew.sh.tmpl` — Homebrew and the Brewfile (macOS)
+- `run_once_configure-macos.sh.tmpl` — macOS `defaults write` settings (Dock, menu bar, appearance, trackpad, hotkeys)
+- `run_once_install-antidote.sh` — zsh plugin manager
+- `run_once_install-tools.sh.tmpl` — mise, pinned CLIs, Claude Code, Codex, pnpm, Rex server (macOS, Arch, Debian/Ubuntu; nothing on NixOS)
+- `run_once_install-vendor-apps.sh.tmpl` — macOS GUI apps, Rex, the font and the login items
+- `run_onchange_before_install-windows-apps.ps1.tmpl` — winget configure and vendor apps (Windows)
+- `run_install-rex.sh` — the Rex beta desktop client on Arch, asks for a download URL until it is installed
+- `run_after_private-config.sh.tmpl` — personal machines: `~/.gitconfig.local` and `~/.ssh/config.local` from the 1Password item `dotfiles`, one try per machine
+
+Because `run_once_` is keyed on the rendered hash, any edit re-runs the whole script on every machine. Steps that are genuinely once per machine go through the `once <id> -- <cmd>` helper.
 
 The shell bootstrap sets `ErrorActionPreference = "Continue"` (PS) and omits `set -e` (bash) intentionally — optional installs failing should warn, not abort the entire setup session.
 
@@ -129,6 +141,7 @@ The shell bootstrap sets `ErrorActionPreference = "Continue"` (PS) and omits `se
 - Do not add tools to only one OS branch without noting why it is intentionally omitted from the others.
 - Do not add secrets, API keys, or credentials to any file — use the `private_dot_ssh/config.tmpl` pattern and route through 1Password where possible.
 - Do not touch `Plans/` — it is excluded from deployment via `.chezmoiignore` and contains planning artifacts only.
+- Do not put install commands or download links for closed betas in this public repo.
 
 ---
 
@@ -155,5 +168,8 @@ For the install scripts, test each OS branch in an appropriate VM or container b
 ## Repo remote
 
 ```
-git@github.com:lplatzer/dotfiles-chezmoi.git
+git@github.com:lplatzer/dotfiles.git
 ```
+
+New machines clone over HTTPS: `chezmoi init --apply lplatzer/dotfiles`.
+
