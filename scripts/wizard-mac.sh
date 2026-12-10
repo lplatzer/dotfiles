@@ -219,7 +219,7 @@ if [[ "$IS_PERSONAL" != "true" && "$IS_PERSONAL" != "false" ]]; then
   if confirm "Is this a personal Mac? (No = work Mac)"; then IS_PERSONAL=true; else IS_PERSONAL=false; fi
 fi
 
-if [[ "$IS_PERSONAL" == "true" ]]; then TOTAL_STAGES=11; else TOTAL_STAGES=6; fi
+if [[ "$IS_PERSONAL" == "true" ]]; then TOTAL_STAGES=12; else TOTAL_STAGES=7; fi
 banner "Fresh Mac: manual steps ($([[ "$IS_PERSONAL" == "true" ]] && echo personal || echo work) Mac)"
 
 # ── Rex ──────────────────────────────────────────────────────────────────────
@@ -298,6 +298,23 @@ fi
 pause
 fi
 
+# ── SSH keys ─────────────────────────────────────────────────────────────────
+stage "SSH keys for git"
+if [[ "$IS_PERSONAL" == "true" ]]; then
+  say "Your keys live in 1Password; its SSH agent serves them (set up in the 1Password stage)."
+  if [[ -e "$HOME/.ssh/config.local" ]]; then
+    printf '  %s✓%s ~/.ssh/config.local (agent-container) is there\n' "$GREEN" "$RESET"
+  else
+    note "~/.ssh/config.local is missing: chezmoi writes it from the 1Password item \"dotfiles\"."
+    step "Run chezmoi apply now that op is signed in (or see the README to write it by hand)."
+  fi
+else
+  say "Creates a key for each git host you picked, then opens the page to add it."
+  bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ssh-keys.sh" \
+    || SKIPPED+=("SSH keys (scripts/ssh-keys.sh)")
+fi
+pause
+
 # ── Licences ─────────────────────────────────────────────────────────────────
 stage "Licences and sign-ins"
 say "Each app opens in turn. Enter its licence (from your password manager) or sign in."
@@ -344,8 +361,8 @@ pause
 
 # ── Keyboard layouts ─────────────────────────────────────────────────────────
 stage "Keyboard input sources"
-say "chezmoi put lplatzer-layout and EnDeu-Y-ISO in ~/Library/Keyboard Layouts."
-say "macOS lists them after the re-login in the last stage; add them then."
+say "chezmoi put lplatzer-layout in ~/Library/Keyboard Layouts."
+say "macOS lists it after the re-login in the last stage; add it then."
 step "After logging back in: System Settings → Keyboard → Input Sources → Edit → + → Others."
 open_url "x-apple.systempreferences:com.apple.Keyboard-Settings.extension"
 pause

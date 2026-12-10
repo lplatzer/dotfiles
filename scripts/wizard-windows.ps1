@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Continue'
 $script:Index = 0
 $script:Skipped = New-Object System.Collections.Generic.List[string]
-$TotalStages = 9
+$TotalStages = 10
 
 function Clear-Stage { try { Clear-Host } catch { } }
 function Stage([string]$Name) {
@@ -98,7 +98,72 @@ if (Get-Command chezmoi -ErrorAction SilentlyContinue) {
 }
 Pause-Step
 
-# ── 5. Claude desktop WSL policy ───────────────────────────────────────────
+# ── 5. SSH agent and keys ──────────────────────────────────────────────────
+Stage 'SSH agent and keys for git'
+$data = $null
+try { $data = chezmoi data --format json 2>$null | ConvertFrom-Json } catch { }
+$personal = ($data -and $data.is_personal)
+$pm = if ($data -and $data.password_manager) { $data.password_manager } elseif ($personal) { '1password' } else { 'none' }
+$hosts = if ($data -and $data.git_hosts) { @($data.git_hosts) } else { @('github') }
+$agent = Get-Service ssh-agent -ErrorAction SilentlyContinue
+if ($pm -eq '1password') {
+  # 1Password serves keys on the same pipe as the Windows agent, so that service must be off.
+  Say "1Password's SSH agent serves your keys: Settings -> Developer -> Use the SSH agent."
+  if ($agent -and $agent.StartType -ne 'Disabled') {
+    if (Test-Admin) {
+      Stop-Service ssh-agent -ErrorAction SilentlyContinue; Set-Service ssh-agent -StartupType Disabled
+      Ok 'Windows ssh-agent service stopped and disabled (1Password takes its place)'
+    } else {
+      Skip 'Disable the Windows ssh-agent service (admin PowerShell): Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled'
+    }
+  }
+} elseif ($agent) {
+  # Key files with a passphrase: the agent service keeps them unlocked. It ships disabled.
+  if ($agent.StartType -eq 'Disabled' -or $agent.Status -ne 'Running') {
+    if (Test-Admin) {
+      Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent
+      Ok 'ssh-agent service set to start automatically'
+    } else {
+      Skip 'Start the ssh-agent service once you have admin (admin PowerShell): Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent'
+    }
+  } else { Ok 'ssh-agent service is running' }
+}
+if ($personal) {
+  Say 'Personal PC: the keys are in your 1Password vault. Nothing to create.'
+} else {
+  $sshDir = Join-Path $HOME '.ssh'
+  New-Item -ItemType Directory -Force $sshDir | Out-Null
+  foreach ($h in $hosts) {
+    $label = if ($h -eq 'github') { 'GitHub' } else { 'Azure DevOps' }
+    $pub = Join-Path $sshDir "$h.pub"
+    if (Test-Path $pub) { Ok "$label key exists ($pub)"; continue }
+    if ($pm -eq '1password') {
+      Step "1Password: New Item -> SSH Key -> Generate -> RSA 4096, title '$label SSH key ($env:COMPUTERNAME)'."
+      Step "Copy its public key and save it as $pub (ssh uses it to pick that key)."
+      Pause-Step 'Saved? Press Enter.'
+      if (-not (Test-Path $pub)) { Skip "$label public key not saved as $pub"; continue }
+    } else {
+      # GitHub: ECDSA P-384; Azure DevOps accepts RSA only. No Ed25519 by choice.
+      $type = if ($h -eq 'github') { @('-t', 'ecdsa', '-b', '384') } else { @('-t', 'rsa', '-b', '4096') }
+      Say "${label}: choose a passphrase for the new key."
+      & ssh-keygen.exe @type -C "$label ($env:COMPUTERNAME)" -f (Join-Path $sshDir $h)
+      if (-not (Test-Path $pub)) { Skip "$label key not created (ssh-keygen)"; continue }
+      if ((Get-Service ssh-agent -ErrorAction SilentlyContinue).Status -eq 'Running') { & ssh-add.exe (Join-Path $sshDir $h) }
+    }
+    Get-Content $pub | Set-Clipboard
+    if ($h -eq 'github') {
+      Step "Add it on GitHub as an Authentication key (it is on the clipboard)."
+      Open-Url 'https://github.com/settings/ssh/new'
+    } else {
+      Step 'Add it in Azure DevOps: User settings -> SSH public keys -> New key (it is on the clipboard).'
+      Open-Url 'https://dev.azure.com'
+    }
+    Pause-Step 'Added? Press Enter.'
+  }
+}
+Pause-Step
+
+# ── 6. Claude desktop WSL policy ───────────────────────────────────────────
 Stage 'Claude desktop: WSL sessions policy'
 Say 'Claude desktop reaches the dev environment in WSL. An admin policy can turn that off:'
 Note 'HKLM\SOFTWARE\Policies\Claude  disableWslSessions'
@@ -145,7 +210,7 @@ if ($rexUrl) {
 } else { Note 'Skipped; the next wizard run asks again.' }
 Pause-Step
 
-# ── 6. Sign-ins and licences ───────────────────────────────────────────────
+# ── 7. Sign-ins and licences ───────────────────────────────────────────────
 Stage 'Sign-ins and licences'
 Say 'Open each app once and sign in. They are all in the Start menu after the apply.'
 Step 'Claude: sign in with your work account.'
@@ -155,7 +220,7 @@ Step 'Logi Options+: pair the mouse; Keymapp: connect the keyboard once.'
 Step 'PowerToys: Settings -> Command Palette -> enabled (Win+Alt+Space replaces Alfred).'
 Pause-Step
 
-# ── 7. GlazeWM ─────────────────────────────────────────────────────────────
+# ── 8. GlazeWM ─────────────────────────────────────────────────────────────
 Stage 'GlazeWM: start at login and test the Hyper key'
 $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'GlazeWM.lnk'
 $glaze = Get-Command glazewm -ErrorAction SilentlyContinue
@@ -187,7 +252,7 @@ if (Confirm-Step 'Did Office or LinkedIn open?') {
 }
 Pause-Step
 
-# ── 8. Keyboard layouts ────────────────────────────────────────────────────
+# ── 9. Keyboard layouts ────────────────────────────────────────────────────
 Stage 'Keyboard layouts'
 Say 'The MSKLC-built installers for lplatzer-layout and EnDeu-Y-ISO come from WS-29,'
 Say 'which has not delivered them yet. Once it has, the Windows host script runs them.'
