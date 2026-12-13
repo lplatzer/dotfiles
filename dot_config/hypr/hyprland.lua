@@ -28,6 +28,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("walker --gapplication-service")                -- walker background service
     hl.exec_cmd("wl-paste --type text  --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd("systemctl --user start hyprpolkitagent")       -- polkit agent: GUI auth prompts, 1Password system unlock
 end)
 
 -- ── Look & feel ──────────────────────────────────────────────────────────────
