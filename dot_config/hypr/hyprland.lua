@@ -5,7 +5,8 @@
 -- ── Monitors ─────────────────────────────────────────────────────────────────
 -- Default: every monitor at preferred resolution, auto-placed, scale auto.
 -- Override per-display, e.g.: hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "0 0", scale = 1 })
--- Inspect connected outputs with: hyprctl monitors
+-- Inspect connected outputs with: hyprctl monitors (modes: hyprctl monitors | grep availableModes)
+-- Machine-specific overrides go in ~/.config/hypr/local.lua (not managed by chezmoi), loaded last.
 hl.monitor({
     output   = "",
     mode     = "preferred",
@@ -42,7 +43,7 @@ hl.config({
         },
         resize_on_border = false,
         allow_tearing    = false,
-        layout           = "dwindle",
+        layout           = "master", -- see "Layout" below
     },
 
     decoration = {
@@ -69,18 +70,34 @@ hl.config({
     },
 })
 
--- ── Dwindle layout ───────────────────────────────────────────────────────────
+-- ── Layout ───────────────────────────────────────────────────────────────────
+-- Built for a 32:9 ultrawide. The master layout gives two presets, switched per
+-- workspace from keybinds.lua (Hyper+W / Hyper+E) or the menu (Hyper+Space):
+--   Wide   (default)  1/5 | 3/5 | 1/5   — main window in the middle, others either side
+--                                         (with 2 windows: 3/5 | 2/5)
+--   Even              1/2 | 1/2          — a 3rd+ window splits the right half top/bottom
+-- Hyper+Z X C V B set the main window's width (1/4 1/3 1/2 2/3 3/4), as on macOS.
 hl.config({
-    dwindle = {
-        preserve_split = true,
+    master = {
+        orientation                   = "center",
+        mfact                         = 0.6,
+        slave_count_for_center_master = 2,     -- centre only once both sides have a window
+        center_master_fallback        = "left",
+        new_status                    = "slave", -- new windows don't steal the middle
+    },
+    -- A lone window doesn't stretch across 49": it sits in the middle at about
+    -- 3/5 of the width (9:4 ≈ 3/5 of a 32:9 screen, minus the bar).
+    -- Hyper+F still fills the screen.
+    layout = {
+        single_window_aspect_ratio = { 9, 4 },
     },
 })
 
 -- ── Input ────────────────────────────────────────────────────────────────────
 hl.config({
     input = {
-        -- ZSA boards (Moonlander/Voyager) emit US by default — change if your layer
-        -- produces a different layout, or set kb_layout = "de" for a stock DE board.
+        -- ZSA boards (Moonlander/Voyager) and the Wooting 60HE both emit US ANSI —
+        -- change if a layer produces a different layout, or kb_layout = "de" for a DE board.
         kb_layout    = "us",
         kb_variant   = "",
         kb_model     = "",
@@ -138,3 +155,6 @@ hl.window_rule({
 
 -- ── Keybindings ──────────────────────────────────────────────────────────────
 require("keybinds")
+
+-- ── Machine-local overrides (optional, unmanaged) ────────────────────────────
+pcall(require, "local")

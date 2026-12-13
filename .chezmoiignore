@@ -32,6 +32,8 @@ Library
 # Linux-only configs — skip on macOS/Windows
 {{ if ne .chezmoi.os "linux" }}
 install-rex.sh
+install-wooting-udev.sh
+.local/bin/hypr-menu
 .config/hypr
 .config/uwsm
 .config/walker

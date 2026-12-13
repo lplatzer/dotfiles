@@ -1,8 +1,12 @@
 # Tiling WM Cheatsheet — AeroSpace (macOS) · Hyprland (Linux)
 
 **WM mod = HYPER** = `Ctrl+Alt+Cmd` (macOS) / `Ctrl+Alt+Super` (Linux), emitted by
-a dedicated ZSA thumb key. Shift is deliberately NOT part of Hyper, so it stays
-free for the "move/shifted" variants. Keybinds are identical across both OSes.
+a dedicated ZSA thumb key (on the Wooting 60HE: press the three together). Shift is
+deliberately NOT part of Hyper, so it stays free for the "move/shifted" variants.
+Keybinds match across both OSes where both can do the same thing.
+
+**Lost? On Linux `Hyper + /` lists every keybinding (searchable) and `Hyper + Space`
+opens a menu with layouts, screenshots, clipboard and power.**
 Config is chezmoi-managed: `~/.aerospace.toml`, `~/.config/hypr/`.
 
 > Oryx: map the thumb key to **Left Ctrl + Left Alt + Left GUI**. Do **not** use
@@ -45,9 +49,10 @@ Config is chezmoi-managed: `~/.aerospace.toml`, `~/.config/hypr/`.
 | Drag to move | macOS: `Ctrl + Cmd` + drag anywhere in the window (needs a re-login once); Linux: `Hyper` + left mouse |
 | Drag to resize | macOS: drag the edge between two tiles; Linux: `Hyper` + right mouse |
 
-## Sizes (macOS)
+## Sizes
 
-Fractions of the screen, so a key gives the same split on the 49" ultrawide and
+On Linux the same keys set the width of the main window (the middle one in Wide, the
+left one in Even). On macOS: fractions of the screen, so a key gives the same split on the 49" ultrawide and
 the MacBook screen. A lone window always fills the screen; these act once it
 has a neighbour in its row, and only in tiles (a notification says so otherwise).
 Helper: `aerospace-desk size`.
@@ -68,8 +73,11 @@ Helper: `aerospace-desk size`.
 
 | Action | macOS (AeroSpace) | Linux (Hyprland) |
 |---|---|---|
-| Toggle split orientation | `Hyper + /` (also leaves accordion) | `Hyper + /` (togglesplit) |
-| Accordion / pseudotile | unbound (too easy to hit by mistake) | `Hyper + ,` (pseudo) |
+| Toggle split orientation | `Hyper + /` (also leaves accordion) | — (`Hyper + /` lists keybindings) |
+| Wide preset: 1/5 · 3/5 · 1/5 | — | `Hyper + W` (default on every workspace) |
+| Even preset: 1/2 · 1/2, more windows stack right | `Hyper + E` evens out | `Hyper + E` |
+| Make focused window the main (middle / left) one | — | `Hyper + Shift + Enter` |
+| Accordion / pseudotile | unbound (too easy to hit by mistake) | — |
 | Stack toggle (like a group) | `Hyper + T`: the column shows one window at a time, `Hyper + J/K` cycles | — |
 
 ## Role workspaces (macOS, aerospace-desk)
@@ -127,11 +135,18 @@ Enter with **`Hyper + Shift + ;`**, then:
 
 ## Linux-only (Hyprland)
 
+Built for the 49" G95SC: a lone window sits in the middle at about 3/5 of the width
+instead of stretching edge to edge; `Hyper + F` fills the screen.
+
 | Action | Keys |
 |---|---|
-| Quit Hyprland | `Hyper + Shift + E` |
-| Lock (if hyprlock installed) | `Hyper + Esc` *(commented by default)* |
-| Region screenshot (grim+slurp) | `Print` *(commented by default)* |
+| List all keybindings | `Hyper + /` |
+| Menu (layouts, screenshots, clipboard, power) | `Hyper + Space` |
+| Clipboard history | `Hyper + Shift + V` |
+| Screenshot region → annotate (satty) / → clipboard | `Hyper + S` / `Hyper + Shift + S` (also `Print` / `Hyper + Print`) |
+| Lock | `Hyper + Esc` |
+| Power menu (log out, suspend, reboot, shut down) | `Hyper + Shift + Esc` |
+| Volume / brightness | media keys (Fn layer on the Wooting 60HE) |
 
 ---
 

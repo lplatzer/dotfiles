@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# hypr-menu: Omarchy-style menus for Hyprland, shown with walker's dmenu mode.
+#
+#   hypr-menu            main menu: keybindings, layout, screenshot, clipboard, power  (Hyper+Space)
+#   hypr-menu keys       every keybinding with its description, searchable              (Hyper+/)
+#   hypr-menu layout     layout presets for the current workspace
+#   hypr-menu screenshot region / screen, to clipboard or annotate
+#   hypr-menu clipboard  clipboard history (cliphist)                                   (Hyper+Shift+V)
+#   hypr-menu power      lock, log out, suspend, reboot, shut down                      (Hyper+Shift+Escape)
+#
+# Shell rather than TypeScript like the repo's other scripts: binds run with the
+# Hyprland session's PATH, which has neither node (mise) nor ~/.local/bin.
+# Keybinding descriptions come from keybinds.lua (hyprctl binds -j).
+
+pick() { walker --dmenu -p "$1"; }
+
+hypr_eval() { hyprctl eval "$1" >/dev/null; }
+
+keys() {
+	# modmask bits: 1 Shift, 4 Ctrl, 8 Alt, 64 Super. Ctrl+Alt+Super = Hyper.
+	hyprctl binds -j | jq -r '
+		def bit(n): ((.modmask / n | floor) % 2) == 1;
+		def mods:
+			(if bit(4) and bit(8) and bit(64) then ["Hyper"]
+			 else [(if bit(64) then "Super" else empty end),
+			       (if bit(4) then "Ctrl" else empty end),
+			       (if bit(8) then "Alt" else empty end)] end)
+			+ (if bit(1) then ["Shift"] else [] end);
+		def prettykey:
+			{ "Return": "Enter", "slash": "/", "minus": "-", "equal": "=", "Space": "Space",
+			  "mouse:272": "Left drag", "mouse:273": "Right drag",
+			  "XF86AudioRaiseVolume": "Volume Up key", "XF86AudioLowerVolume": "Volume Down key",
+			  "XF86AudioMute": "Mute key", "XF86AudioMicMute": "Mic Mute key",
+			  "XF86MonBrightnessUp": "Brightness Up key", "XF86MonBrightnessDown": "Brightness Down key"
+			}[.key] // (if (.key | test("^[0-9]$")) then "1…0" else .key end);
+		map(select(.has_description))
+		| reduce .[] as $b ([]; if any(.[]; .description == $b.description) then . else . + [$b] end)
+		| .[] | "\(.description)  —  \((mods + [prettykey]) | join(" + "))"'
+}
+
+layout() {
+	case "$(printf '%s\n' \
+		"Wide — 1/5 | 3/5 | 1/5" \
+		"Even — 1/2 | 1/2, more windows stack right" \
+		"Make focused window the main one" \
+		"Float / tile focused window" | pick "Layout")" in
+	Wide*)  hypr_eval 'hl.dispatch(hl.dsp.layout("orientationcenter")); hl.dispatch(hl.dsp.layout("mfact exact 0.6"))' ;;
+	Even*)  hypr_eval 'hl.dispatch(hl.dsp.layout("orientationleft")); hl.dispatch(hl.dsp.layout("mfact exact 0.5"))' ;;
+	Make*)  hypr_eval 'hl.dispatch(hl.dsp.layout("swapwithmaster"))' ;;
+	Float*) hypr_eval 'hl.dispatch(hl.dsp.window.float({ action = "toggle" }))' ;;
+	esac
+}
+
+screenshot() {
+	case "$(printf '%s\n' \
+		"Region → annotate" \
+		"Region → clipboard" \
+		"Screen → annotate" \
+		"Screen → clipboard" | pick "Screenshot")" in
+	"Region → annotate")  grim -g "$(slurp)" - | satty --filename - ;;
+	"Region → clipboard") grim -g "$(slurp)" - | wl-copy ;;
+	"Screen → annotate")  grim - | satty --filename - ;;
+	"Screen → clipboard") grim - | wl-copy ;;
+	esac
+}
+
+clipboard() {
+	local entry
+	entry="$(cliphist list | pick "Clipboard")" || return
+	[ -n "$entry" ] && printf '%s' "$entry" | cliphist decode | wl-copy
+}
+
+confirm() { [ "$(printf 'No\nYes, %s\n' "$1" | pick "$1?")" = "Yes, $1" ]; }
+
+power() {
+	case "$(printf '%s\n' "Lock" "Log out" "Suspend" "Reboot" "Shut down" | pick "Power")" in
+	"Lock")      hyprlock ;;
+	"Log out")   confirm "log out" && { uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()'; } ;;
+	"Suspend")   systemctl suspend ;;
+	"Reboot")    confirm "reboot" && systemctl reboot ;;
+	"Shut down") confirm "shut down" && systemctl poweroff ;;
+	esac
+}
+
+main() {
+	case "$(printf '%s\n' \
+		"Keybindings" \
+		"Layout" \
+		"Screenshot" \
+		"Clipboard" \
+		"Reload Hyprland config" \
+		"Power" | pick "Menu")" in
+	Keybindings) keys | pick "Keybindings" >/dev/null ;;
+	Layout)      layout ;;
+	Screenshot)  screenshot ;;
+	Clipboard)   clipboard ;;
+	Reload*)     hyprctl reload >/dev/null ;;
+	Power)       power ;;
+	esac
+}
+
+case "${1:-main}" in
+keys)       keys | pick "Keybindings" >/dev/null ;;
+layout)     layout ;;
+screenshot) screenshot ;;
+clipboard)  clipboard ;;
+power)      power ;;
+main)       main ;;
+--print-keys) keys ;; # plain list on stdout, for the cheatsheet or a pager
+*) echo "usage: hypr-menu [keys|layout|screenshot|clipboard|power]" >&2; exit 2 ;;
+esac
