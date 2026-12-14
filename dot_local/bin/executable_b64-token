@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Base64-encode an API token.
+#
+# Usage:
+#   b64-token              # prompts for the token (input hidden, stays out of shell history)
+#   b64-token "$TOKEN"     # encode an argument
+#   pbpaste | b64-token    # encode stdin
+#
+# A trailing newline in the input is never encoded, and the output is a single line.
+
+set -euo pipefail
+
+if [[ $# -gt 0 ]]; then
+  token="$1"
+elif [[ ! -t 0 ]]; then
+  token="$(cat)"   # $(...) strips trailing newlines
+else
+  read -rsp "Token: " token
+  echo >&2
+fi
+
+if [[ -z "$token" ]]; then
+  echo "error: empty token" >&2
+  exit 1
+fi
+
+# GNU base64 wraps at 76 chars, macOS doesn't. Strip newlines so both give one line.
+printf '%s' "$token" | base64 | tr -d '\n'
+echo
